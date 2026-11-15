@@ -42,6 +42,9 @@ build/
 .cursor/*
 !.cursor/skills/
 !.cursor/skills/**
+# Local Pi push tooling (documents the gitignored overlay scripts): kept on disk only.
+.cursor/skills/push-to-pi/
+.cursor/skills/push-to-pi/**
 
 # Interim Pi staging packs (not part of the release tree)
 deploy/packages/
