@@ -13,6 +13,7 @@ Studio is mainly for **children discovering what AI can do**, though adults use 
 
 - Every site **must** have `index.html` at the root. It is the entry point.
 - Use **relative** paths for everything (`href="style.css"`, `src="app.js"`, `url(img/a.png)`). Never use absolute `/…` paths; they break under FileServe's page path.
+- Use **classic** `<script src="…">` only. Never `type="module"` and never `crossorigin` on scripts or stylesheets — FileServe sandboxes Sites without `allow-same-origin`, so ESM modules fail to load. Relative `fetch` of sibling files (WAD/WASM/data) is fine; FileServe sends CORS headers for that.
 - Keep sites **self-contained**: no CDNs, web fonts, analytics or remote scripts. The LAN may be offline, and remote code is a privacy risk. Only link out with `https://` when the user asks for it.
 - No backend: store state in `localStorage` (wrap access in `try/catch`) so a refresh doesn't lose the user's data or high score.
 - Never embed secrets, API keys, or personal or household details.

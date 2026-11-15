@@ -157,6 +157,10 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
 - **Backup restore zip-slip hardened** in FileServe and NewsCast (reject `../` and symlinks).
 - **TRMNL merge strings are HTML-escaped** before Liquid (Pinboard lines, alerts, display name).
 - **Studio preview sandboxed** (no `allow-same-origin`).
+- **FileServe `/files/`:** nginx no longer attaches the platform CSP on that location (other
+  security headers kept, HSTS on TLS). Hosted Sites use FileServe's sandbox CSP alone so WASM
+  games are not blocked by the platform `script-src`; FileServe also sends CORS on hosted
+  responses and page Basic-auth 401s for the opaque sandbox.
 - **Open-redirect fixes:** EventTrakr solo login `?next=` path-only; FileServe CSRF reject
   same-host Referer only.
 - NewsCast (`require_csrf` on every router) and EventTrakr (one `before_request`) check

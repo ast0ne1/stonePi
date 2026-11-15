@@ -203,6 +203,12 @@ def test_custom_path_and_page_password(client):
     locked = client.get("/family-kit")
     assert locked.status_code == 401
     assert "Basic" in locked.headers.get("WWW-Authenticate", "")
+    assert locked.headers.get("Access-Control-Allow-Origin") == "*"
+    assert locked.headers.get("Cross-Origin-Resource-Policy") == "cross-origin"
+    locked_null = client.get("/family-kit", headers={"Origin": "null"})
+    assert locked_null.status_code == 401
+    assert locked_null.headers.get("Access-Control-Allow-Origin") == "null"
+    assert locked_null.headers.get("Cross-Origin-Resource-Policy") == "cross-origin"
     wrong = client.get("/family-kit", headers=_basic("kit", "nope"))
     assert wrong.status_code == 401
     opened = client.get("/family-kit", headers=_basic("kit", "secret1"))
@@ -721,6 +727,12 @@ def test_hosted_pages_and_assets_are_sandboxed(client):
     assert "allow-scripts" in csp
     assert "allow-same-origin" not in csp
     assert public.headers.get("X-Content-Type-Options") == "nosniff"
+    assert public.headers.get("Access-Control-Allow-Origin") == "*"
+    assert public.headers.get("Cross-Origin-Resource-Policy") == "cross-origin"
+    from_null = client.get("/sandboxed", headers={"Origin": "null"})
+    assert from_null.status_code == 200
+    assert from_null.headers.get("Access-Control-Allow-Origin") == "null"
+    assert from_null.headers.get("Cross-Origin-Resource-Policy") == "cross-origin"
 
     client.post(
         "/admin/add",
@@ -738,6 +750,11 @@ def test_hosted_pages_and_assets_are_sandboxed(client):
         assert "allow-same-origin" not in response.headers["Content-Security-Policy"]
         assert response.headers["Content-Security-Policy"].startswith("sandbox ")
         assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert response.headers.get("Access-Control-Allow-Origin") == "*"
+        assert response.headers.get("Cross-Origin-Resource-Policy") == "cross-origin"
+        opaque = client.get(path, headers={"Origin": "null"})
+        assert opaque.status_code == 200, path
+        assert opaque.headers.get("Access-Control-Allow-Origin") == "null"
 
 
 def test_hosted_viewer_frames_the_page_for_the_home_screen_app(client):

@@ -110,6 +110,14 @@ def apply_hosted_content_headers(response: Response) -> Response:
     if mimetype != "application/pdf":
         response.headers["Content-Security-Policy"] = HOSTED_CONTENT_CSP
     response.headers["X-Content-Type-Options"] = "nosniff"
+    # Opaque-origin sandbox pages need CORS to fetch sibling assets (WAD/WASM/data packs)
+    # via fetch/XHR. They send Origin: null — echo that; otherwise *. Wildcard / null cannot
+    # be used with credentials, so this does not open StonePi session cookies; the sandbox
+    # still omits allow-same-origin. Same headers on Basic-auth 401s so fetch sees 401, not
+    # a generic "Failed to fetch".
+    origin = (request.headers.get("Origin") or "").strip()
+    response.headers["Access-Control-Allow-Origin"] = "null" if origin == "null" else "*"
+    response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
     return response
 
 
@@ -168,7 +176,7 @@ def create_app(config: dict | None = None) -> Flask:
     add_brand_fonts_route(app)  # /assets/fonts when reached directly (run-dev); nginx serves it on the Pi
     app.config["SECRET_KEY"] = extra.get("SECRET_KEY") or session_secret()
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=14)
-    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024
+    app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
     if extra.get("TESTING"):
         app.config["TESTING"] = True
         app.config["WTF_CSRF_ENABLED"] = False
@@ -415,7 +423,9 @@ def create_app(config: dict | None = None) -> Flask:
         return reveal
 
     def _page_unauthorized():
-        return Response("Authentication required.\n", 401, {"WWW-Authenticate": 'Basic realm="FileServe page"'})
+        return apply_hosted_content_headers(
+            Response("Authentication required.\n", 401, {"WWW-Authenticate": 'Basic realm="FileServe page"'})
+        )
 
     def _require_page(page_id: int):
         page = pages_svc.get_page(g.db, page_id)

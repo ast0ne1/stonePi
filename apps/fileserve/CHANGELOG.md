@@ -4,10 +4,15 @@ Current version is **0.0.9**.
 
 ## Unreleased
 
+### Changed
+- **Upload body limit raised to 100 MB** (Flask `MAX_CONTENT_LENGTH` and nginx `client_max_body_size`), so larger Site zips and game packs can be hosted. A Settings ceiling may come later.
+
 ### Fixed
 - **Phone bottom nav:** the bar no longer stacks the home-indicator inset twice; sheets clear the shorter bar.
 
 ### Security
+- **Hosted pages, Site assets and page Basic-auth 401s send CORS for the opaque sandbox:** `Access-Control-Allow-Origin` is `null` when the request `Origin` is `null`, otherwise `*`, plus `Cross-Origin-Resource-Policy: cross-origin`. Sandboxed games can `fetch` sibling WAD/WASM/data packs (and see 401 instead of "Failed to fetch" when a protected asset needs a password). The CSP sandbox still omits `allow-same-origin` (no StonePi cookies or storage). Admin and API responses are unchanged.
+- **nginx `/files/` no longer attaches the platform CSP** (location repeats nosniff / Referrer-Policy / X-Frame-Options / Permissions-Policy, and HSTS on TLS, without `Content-Security-Policy`). Hosted Sites keep FileServe's sandbox CSP only, so WASM games are not blocked by the platform `script-src`. FileServe's own UI pages under `/files/` likewise rely on app behaviour rather than the platform CSP.
 - **Backup restore rejects zip-slip paths** (`../` and symlinks) under `hosted/` and `tls/`, matching the update helper.
 - A CSRF rejection no longer redirects to an off-site `Referer` (same-host only).
 - `cryptography` pin raised to **50.0.1** (aligned with Dashboard).

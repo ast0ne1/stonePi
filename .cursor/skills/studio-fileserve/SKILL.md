@@ -11,6 +11,7 @@ Canonical rules live in `apps/studio/app/prompts/fileserve_hosting.md`. Summary:
 
 - **`index.html`** at the project root (FileServe site entry).
 - **Relative asset paths** only (`style.css`, `./images/x.png`). No root-absolute `/static/...` paths.
+- **Classic scripts only** — no `type="module"`, no `crossorigin` on script/stylesheet tags. FileServe serves Sites in a CSP sandbox **without** `allow-same-origin`; Vite/ESM builds look like bare HTML. See `.cursor/rules/memory-fileserve-uploads.mdc`.
 - **`https://` only** for external URLs in generated HTML/CSS/JS.
 - **Phone-first**: design for **iPhone 13+** (~390×844 CSS px) and scale to larger phones (~430px) plus **laptop/desktop** (≥1280×800). Viewport meta, 44px taps, safe-area insets, no horizontal scroll. Per-kind rules in `kind_spa.md` / `kind_guide.md` / `kind_game.md`.
 - **Games**: keyboard + dedicated on-screen controls; real loop/collisions/canvas graphics; never click-on-playfield as the only scheme (`kind_game.md`).
