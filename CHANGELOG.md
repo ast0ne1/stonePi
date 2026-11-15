@@ -2,6 +2,43 @@
 
 Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__version__` (see `scripts/build_release_zips.py`).
 
+## Unreleased
+
+### Added
+- **Platform AI (`stonepi_ai`) and a shared local model server** (backlog F23). The Ollama
+  provider can now sit behind a server or proxy that several jobs share:
+  - **Optional server key:** `OLLAMA_API_KEY` in Settings → Vault → AI is sent as a bearer key
+    (chat and the model list). Plain Ollama still needs none.
+  - **Trusted certificate:** Settings → AI → Ollama can pin the certificate of an `https://`
+    server with its own CA or a self-signed certificate (**Fetch from server**, compare the
+    SHA-256 fingerprint, **Trust this certificate**). Fetch takes what the server publishes at
+    `/cert.pem` (its CA), else the certificate it presents, and checks it really verifies the
+    server under its name before you trust it. Only that certificate is accepted for the URL;
+    the system store and other providers are untouched. A key over plain `http://` gets a
+    warning.
+  - **What the job is:** calls to a local server carry `X-StonePi-Function`, `X-StonePi-Class`
+    (`interactive`, `batch` or `long`, declared per function in the catalog) and
+    `X-StonePi-Tier`, so a shared server can answer people before background work. Cloud
+    providers never get these.
+  - **Pebble's planner is its own job,** `pebble.plan` (Question planning), so it can have its own
+    model order. An existing Pebble model order is copied to it once.
+  - **Thinking off for Ollama:** requests send `reasoning_effort: "none"` (small thinking models
+    otherwise return empty answers); a server that refuses the field is retried without it.
+  - Settings → AI warns when a Studio job (long output) has a local model first.
+  - **Local requests no longer count toward the shared monthly AI limit:** it's a guard on
+    cloud requests, and Ollama ones cost nothing. A job that falls back from the local server to
+    the cloud counts once; at the limit, local models keep working.
+  - The provider is now called **Ollama (or compatible server)**, and its row shows the server's
+    own status (running, waiting, loaded model) when the server reports one at `/health`.
+
+### Fixed
+- **Platform AI: one slow answer no longer benches a model for every app** (backlog B14). A
+  timeout the job chose itself (Pebble's 6 s planner, the Test button) now only moves that job to
+  the next model; a timeout at the default, or no connection, still cools the model off.
+- **Platform AI: a busy shared server** (error code `gateway_busy`) moves that job to the next
+  model without cooling the server off for other apps; NewsCast's catch-up stops and resumes on
+  its next refresh.
+
 ## 0.6.0 — 2026-11-01
 
 **Radio, the household's internet radio — on your phone, a speaker, or the Pi — and a Car Thing that plays it in real Winamp skins.** EventTrakr opens on a map of the week; Pinboard becomes a board you can lay out freely; Ripple tells the family about holidays and when to call; Pebble answers sport and price questions; and platform security is tighter across CSRF, sessions, backups, Recover, and the firewall.

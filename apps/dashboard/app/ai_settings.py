@@ -16,8 +16,10 @@ def view() -> dict[str, Any]:
     state = health.snapshot()
     entries = config.entry_by_id(cfg)
     providers = []
+    ollama = cfg["providers"]["ollama"]
     for prov in catalog.PROVIDERS:
         ready = config.provider_ready(prov.id, cfg)
+        key_set = bool(config.secret_for(prov.id)) if prov.secret else False
         if prov.free is True:
             billing = "Free"
         elif prov.free is False:
@@ -31,10 +33,13 @@ def view() -> dict[str, Any]:
                 "label": prov.label,
                 "blurb": prov.blurb,
                 "secret": prov.secret,
+                "secret_optional": prov.secret_optional,
+                "key_set": key_set,
                 "ready": ready,
                 "billing": billing,
                 "local": prov.local,
-                "base_url": cfg["providers"]["ollama"]["base_url"] if prov.id == "ollama" else "",
+                "base_url": ollama["base_url"] if prov.id == "ollama" else "",
+                **(_ollama_tls(ollama, key_set) if prov.id == "ollama" else {}),
                 "ask_free": prov.free is None and ready and cfg["providers"]["gemini"]["free_tier"] is None,
                 "free_tier": cfg["providers"]["gemini"]["free_tier"] if prov.free is None else None,
             }
@@ -98,6 +103,19 @@ def view() -> dict[str, Any]:
                 "functions": cfg["functions"],
             }
         ).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"),
+    }
+
+
+def _ollama_tls(ollama: dict[str, Any], key_set: bool) -> dict[str, Any]:
+    """The trusted-certificate panel: shown for an https URL (or once a certificate is saved)."""
+    url = ollama["base_url"]
+    cert = ollama.get("tls_cert") or ""
+    return {
+        "https": url.startswith("https://"),
+        "tls_cert": cert,
+        "tls_fingerprint": config.cert_fingerprint(cert) if cert else "",
+        # A key over plain http crosses the network readable by anyone on it.
+        "insecure_key": key_set and url.startswith("http://"),
     }
 
 
@@ -165,6 +183,15 @@ def set_ollama_url(url: str) -> None:
     cfg = config.load()
     cfg["providers"]["ollama"]["base_url"] = config.normalize_base_url(url)
     config.save(cfg)
+
+
+def set_ollama_cert(pem: str) -> str:
+    """Trust this one certificate for the Ollama URL (blank: remove it). Returns its fingerprint."""
+    cfg = config.load()
+    clean = config.clean_cert(pem) if (pem or "").strip() else ""
+    cfg["providers"]["ollama"]["tls_cert"] = clean
+    config.save(cfg)
+    return config.cert_fingerprint(clean) if clean else ""
 
 
 def set_quota_limit(value: str) -> None:

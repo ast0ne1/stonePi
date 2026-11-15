@@ -2193,16 +2193,26 @@ if (settingsShell) {
     if (remove) {
       const id = remove.closest("[data-id]").dataset.id;
       const m = model(id);
-      if (!window.confirm("Remove " + (m ? m.label : id) + "? It also leaves every tier and job list.")) return;
-      state.models = state.models.filter((x) => x.id !== id);
-      Object.keys(state.tiers).forEach((t) => {
-        state.tiers[t] = state.tiers[t].filter((x) => x !== id);
+      // The app's own confirm sheet (like Vault's Remove), not the browser's popup.
+      askConfirm({
+        title: "Remove " + (m ? m.label : id) + "?",
+        body: "It also leaves every tier and job list. Nothing changes until you save.",
+        okLabel: "Remove",
+      }).then((ok) => {
+        if (!ok) {
+          remove.focus();
+          return;
+        }
+        state.models = state.models.filter((x) => x.id !== id);
+        Object.keys(state.tiers).forEach((t) => {
+          state.tiers[t] = state.tiers[t].filter((x) => x !== id);
+        });
+        Object.values(state.functions).forEach((row) => {
+          if (row.models) row.models = row.models.filter((x) => x !== id);
+        });
+        renderAll();
+        markDirty();
       });
-      Object.values(state.functions).forEach((row) => {
-        if (row.models) row.models = row.models.filter((x) => x !== id);
-      });
-      renderAll();
-      markDirty();
     }
   });
 
@@ -2333,6 +2343,48 @@ if (settingsShell) {
       modelInput.focus();
     } catch (err) {
       note.textContent = "Couldn't list models: " + err.message;
+    }
+  });
+
+  // The Ollama server's own status, when it reports one (a shared AI gateway): loaded after
+  // the page so a slow or missing server never holds it up. Plain Ollama shows nothing.
+  const serverStatus = page.querySelector("[data-ai-server-status]");
+  if (serverStatus) {
+    fetch("/api/settings/ai/ollama-status", { credentials: "same-origin" })
+      .then((res) => res.json())
+      .then((body) => {
+        const s = body && body.status;
+        if (!s) return;
+        const parts = [s.ok ? "Server up" : "Server up, its model runner isn't answering"];
+        parts.push(s.running + " running", s.waiting + " waiting");
+        parts.push(s.loaded.length ? s.loaded.join(", ") + " loaded" : "no model loaded");
+        serverStatus.textContent = parts.join(" · ");
+        serverStatus.hidden = false;
+      })
+      .catch(() => {});
+  }
+
+  // Trusted certificate: read what the https server presents (unchecked), show its
+  // fingerprint, and let the admin compare it with the server's own before saving.
+  page.querySelector("[data-ai-cert-fetch]")?.addEventListener("click", async () => {
+    const url = (page.querySelector("[data-ai-ollama-url]") || {}).value || "";
+    const pem = page.querySelector("[data-ai-cert-pem]");
+    const certNote = page.querySelector("[data-ai-cert-note]");
+    certNote.hidden = false;
+    certNote.textContent = "Reading the server's certificate…";
+    try {
+      const res = await fetch("/api/settings/ai/ollama-cert?url=" + encodeURIComponent(url), { credentials: "same-origin" });
+      const body = await res.json();
+      if (!body.ok) throw new Error(body.error || "no reply");
+      pem.value = body.pem;
+      const from = body.source === "cert.pem"
+        ? "The certificate the server publishes (/cert.pem)"
+        : "The certificate the server presents";
+      certNote.textContent = body.problem
+        ? from + " won't work: " + body.problem + ". SHA-256 " + body.fingerprint + "."
+        : from + ", SHA-256 " + body.fingerprint + ". Check it matches what the server shows, then choose Trust this certificate.";
+    } catch (err) {
+      certNote.textContent = "Couldn't read the certificate: " + err.message;
     }
   });
 

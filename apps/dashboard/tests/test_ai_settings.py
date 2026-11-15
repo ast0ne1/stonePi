@@ -96,6 +96,96 @@ def test_vault_ai_group_has_gemini_and_no_studio_url(monkeypatch, ai_dir):
     assert 'id="vault-STUDIO_LLM_BASE_URL"' not in html
 
 
+def _pem():
+    import datetime
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "model-server")])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (
+        x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+        .serial_number(x509.random_serial_number()).not_valid_before(now).not_valid_after(now + datetime.timedelta(days=30))
+        .sign(key, hashes.SHA256())
+    )
+    return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+
+def test_ollama_key_link_is_optional_and_vault_lists_it(monkeypatch, ai_dir):
+    _keys(monkeypatch)
+    client = _client(monkeypatch, FakeVault(), [])
+    html = client.get("/settings?tab=ai").text
+    assert "Add key (optional) in Vault" in html and "#vault-OLLAMA_API_KEY" in html
+    assert 'id="vault-OLLAMA_API_KEY"' in client.get("/settings?tab=vault").text
+
+
+def test_key_over_plain_http_warns(monkeypatch, ai_dir):
+    _keys(monkeypatch, ollama="sgw_abc")
+    client = _client(monkeypatch, FakeVault(), [])
+    client.post("/settings/ai", data={"action": "ollama_url", "ollama_url": "http://models.lan:8080"})
+    html = client.get("/settings?tab=ai").text
+    assert "anyone on the network can read it" in html and "Replace key in Vault" in html
+    assert "data-ai-cert" not in html  # no certificate panel for http
+    client.post("/settings/ai", data={"action": "ollama_url", "ollama_url": "https://models.lan:8080"})
+    html = client.get("/settings?tab=ai").text
+    assert "anyone on the network can read it" not in html and "data-ai-cert" in html
+
+
+def test_trust_and_remove_a_certificate(monkeypatch, ai_dir):
+    _keys(monkeypatch)
+    client = _client(monkeypatch, FakeVault(), [])
+    client.post("/settings/ai", data={"action": "ollama_url", "ollama_url": "https://models.lan:8080"})
+    resp = client.post("/settings/ai", data={"action": "ollama_cert", "ollama_tls_cert": "nonsense"}, follow_redirects=False)
+    assert "err=" in resp.headers["location"] and config.load()["providers"]["ollama"]["tls_cert"] == ""
+    pem = _pem()
+    resp = client.post("/settings/ai", data={"action": "ollama_cert", "ollama_tls_cert": pem}, follow_redirects=False)
+    assert "msg=Certificate+trusted" in resp.headers["location"] or "Certificate%20trusted" in resp.headers["location"]
+    saved = config.load()["providers"]["ollama"]["tls_cert"]
+    assert saved.strip() == pem.strip()
+    html = client.get("/settings?tab=ai").text
+    assert config.cert_fingerprint(saved) in html and 'value="ollama_cert:remove"' in html
+    # Saving the URL or the model lists keeps the certificate.
+    client.post("/settings/ai", data={"action": "ollama_url", "ollama_url": "https://models.lan:8080"})
+    assert config.load()["providers"]["ollama"]["tls_cert"] == saved
+    client.post("/settings/ai", data={"action": "ollama_cert:remove"})
+    assert config.load()["providers"]["ollama"]["tls_cert"] == ""
+
+
+def test_fetch_certificate_api_needs_https(monkeypatch, ai_dir):
+    _keys(monkeypatch)
+    client = _client(monkeypatch, FakeVault(), [])
+    resp = client.get("/api/settings/ai/ollama-cert?url=http://models.lan:8080")
+    assert resp.status_code == 400 and "https" in resp.json()["error"]
+
+
+def test_ollama_status_line_api(monkeypatch, ai_dir):
+    import stonepi_ai.client as ai_client
+
+    _keys(monkeypatch)
+    client = _client(monkeypatch, FakeVault(), [])
+    assert "data-ai-server-status" not in client.get("/settings?tab=ai").text  # no URL yet
+    client.post("/settings/ai", data={"action": "ollama_url", "ollama_url": "http://models.lan:8080"})
+    assert "data-ai-server-status" in client.get("/settings?tab=ai").text
+    monkeypatch.setattr(ai_client, "server_status", lambda: {"ok": True, "running": 0, "waiting": 2, "loaded": ["qwen3.5:4b"]})
+    assert client.get("/api/settings/ai/ollama-status").json()["status"]["waiting"] == 2
+
+    def boom():
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(ai_client, "server_status", boom)
+    assert client.get("/api/settings/ai/ollama-status").json() == {"ok": True, "status": None}
+
+
+def test_pebble_plan_is_listed_with_pebble(monkeypatch, ai_dir):
+    _keys(monkeypatch)
+    html = _client(monkeypatch, FakeVault(), []).get("/settings?tab=ai").text
+    assert 'data-ai-function="pebble.plan"' in html and 'data-ai-function="pebble.reply"' in html
+
+
 def test_model_label_cannot_close_the_script_block(monkeypatch, ai_dir):
     _keys(monkeypatch, openai="sk")
     cfg = config.default_config()

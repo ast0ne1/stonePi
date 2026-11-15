@@ -131,9 +131,12 @@ def test_planner_parses_model_json(binding, monkeypatch):
     class R:
         text = 'Sure: {"search_news": "Mars landing", "search_events": "", "drop_tables": "x"}'
 
-    monkeypatch.setattr(stonepi_ai, "complete", lambda *_a, **_k: R())
+    used = []
+    monkeypatch.setattr(stonepi_ai, "complete", lambda function_id, **_k: used.append(function_id) or R())
     specs = [registry.spec("search_events"), registry.spec("search_news")]
     assert ask._plan_searches(binding, "news about the Mars landing?", specs) == {"search_news": "Mars landing"}
+    # Its own AI function, so it can have its own model order (e.g. a fast local model).
+    assert used == ["pebble.plan"]
 
 
 NOON = datetime(2026, 10, 24, 12, 0)

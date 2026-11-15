@@ -5,7 +5,8 @@ Dashboard → Settings → AI writes ``ai-config.json`` in the Vault folder; app
 this file: they stay in the Vault and are read with ``get_secret``.
 
     {
-      "providers": {"gemini": {"free_tier": true}, "ollama": {"base_url": "http://…:11434"}},
+      "providers": {"gemini": {"free_tier": true},
+                    "ollama": {"base_url": "https://…:8080", "tls_cert": "-----BEGIN CERTIFICATE-----…"}},
       "models": [{"id": "gemini/gemini-3.5-flash-lite", "provider": "gemini",
                   "model": "gemini-3.5-flash-lite", "label": "…", "free": null}],
       "tiers": {"cheap": ["gemini/…", …], "standard": […], "best": […]},
@@ -14,11 +15,18 @@ this file: they stay in the Vault and are read with ``get_secret``.
 
 With no file yet, the suggested models and DEFAULT_TIERS apply, so an app works as soon
 as a key is in the Vault.
+
+``providers.ollama.tls_cert`` (optional) pins the server's certificate: when set and the URL is
+https, Ollama calls trust that one certificate and nothing else (a self-signed server on the
+LAN). The certificate is public, so it lives here, not in the Vault.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+import ssl
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -28,7 +36,10 @@ from ._files import ai_root, locked, read_json, write_json
 
 CONFIG_NAME = "ai-config.json"
 # 2: Gemini 2.5 presets replaced by 3.x (2.5 is closed to new keys).
-CONFIG_VERSION = 2
+# 3: pebble.plan split from pebble.reply; it starts with pebble.reply's own settings.
+CONFIG_VERSION = 3
+MAX_CERT_CHARS = 16_000
+_PEM_RE = re.compile(r"-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+?-----END CERTIFICATE-----")
 _MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,119}$")
 
 
@@ -65,7 +76,7 @@ def model_entry(provider_id: str, model: str, *, label: str = "", free: bool | N
 def default_config() -> dict[str, Any]:
     return {
         "version": CONFIG_VERSION,
-        "providers": {"gemini": {"free_tier": None}, "ollama": {"base_url": ""}},
+        "providers": {"gemini": {"free_tier": None}, "ollama": {"base_url": "", "tls_cert": ""}},
         "models": [model_entry(p.provider, p.model) for p in catalog.PRESETS],
         "tiers": {tier: list(catalog.DEFAULT_TIERS.get(tier, ())) for tier in catalog.TIERS},
         "functions": {},
@@ -84,7 +95,10 @@ def normalize(data: dict[str, Any] | None) -> dict[str, Any]:
     free_tier = gemini.get("free_tier")
     out_providers = {
         "gemini": {"free_tier": free_tier if isinstance(free_tier, bool) else None},
-        "ollama": {"base_url": normalize_base_url(str(ollama.get("base_url") or ""))},
+        "ollama": {
+            "base_url": normalize_base_url(str(ollama.get("base_url") or "")),
+            "tls_cert": _clean_cert_or_blank(ollama.get("tls_cert")),
+        },
     }
     models: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -132,8 +146,26 @@ def _migrate(data: dict[str, Any]) -> dict[str, Any]:
         version = int(data.get("version") or 1)
     except (TypeError, ValueError):
         version = 1
-    if version >= 2:
+    if version < 2:
+        data = _migrate_v2(data)
+    if version < 3:
+        data = _migrate_v3(data)
+    return data
+
+
+def _migrate_v3(data: dict[str, Any]) -> dict[str, Any]:
+    """pebble.plan used to run as pebble.reply: give it the same tier move or own list, once."""
+    functions = data.get("functions")
+    if not isinstance(functions, dict):
         return data
+    reply = functions.get("pebble.reply")
+    if isinstance(reply, dict) and "pebble.plan" not in functions:
+        data = dict(data)
+        data["functions"] = {**functions, "pebble.plan": json.loads(json.dumps(reply))}
+    return data
+
+
+def _migrate_v2(data: dict[str, Any]) -> dict[str, Any]:
     renames = {old: new for old, (new, _label) in catalog.MODEL_RENAMES_V2.items()}
     old_labels = {old: label for old, (_new, label) in catalog.MODEL_RENAMES_V2.items()}
     data = dict(data)
@@ -186,6 +218,35 @@ def normalize_base_url(url: str) -> str:
     if raw and not raw.startswith(("http://", "https://")):
         raise ValueError("The Ollama URL must start with http:// or https://")
     return raw
+
+
+def clean_cert(value: str) -> str:
+    """One PEM certificate, normalised; ValueError when it isn't one."""
+    raw = (value or "").strip().replace("\r\n", "\n")
+    if len(raw) > MAX_CERT_CHARS:
+        raise ValueError("That certificate is too long.")
+    found = _PEM_RE.findall(raw)
+    if len(found) != 1:
+        raise ValueError("Paste one PEM certificate, from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----.")
+    pem = found[0].strip() + "\n"
+    try:
+        ssl.create_default_context(cadata=pem)
+    except (ssl.SSLError, ValueError) as exc:
+        raise ValueError("That certificate couldn't be read.") from exc
+    return pem
+
+
+def _clean_cert_or_blank(value: Any) -> str:
+    try:
+        return clean_cert(str(value)) if value else ""
+    except ValueError:
+        return ""
+
+
+def cert_fingerprint(pem: str) -> str:
+    """SHA-256 of the certificate (DER), as colon-separated hex: what a server prints to compare."""
+    digest = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest().upper()
+    return ":".join(digest[i : i + 2] for i in range(0, len(digest), 2))
 
 
 def load() -> dict[str, Any]:
@@ -249,6 +310,16 @@ def is_free(entry: dict[str, Any], cfg: dict[str, Any]) -> bool:
     if isinstance(entry.get("free"), bool):
         return entry["free"]
     return cfg["providers"]["gemini"]["free_tier"] is True
+
+
+def tls_cert_for(provider_id: str, cfg: dict[str, Any]) -> str:
+    """The pinned certificate for this provider's https URL, or "" (system trust)."""
+    if provider_id != "ollama":
+        return ""
+    ollama = cfg["providers"]["ollama"]
+    if not str(ollama.get("base_url") or "").startswith("https://"):
+        return ""
+    return ollama.get("tls_cert") or ""
 
 
 def is_small(entry: dict[str, Any]) -> bool:
@@ -344,4 +415,15 @@ def warnings(cfg: dict[str, Any] | None = None) -> list[str]:
         if names:
             fn = catalog.function(fid)
             out.append(f"{', '.join(names)} in {fn.label if fn else fid}'s own list: a Best-tier job.")
+    # A long job on a local server holds it for minutes: everyone else waits behind it.
+    for fn in catalog.FUNCTIONS:
+        if fn.kind != "long":
+            continue
+        ids = ranked_ids(fn.id, cfg)
+        first = entries.get(ids[0]) if ids else None
+        if first is not None and is_small(first):
+            out.append(
+                f"{first['label']} is first for {catalog.app_label(fn.app)} {fn.label.lower()}. Long builds on a local "
+                "server keep it busy for minutes, so other jobs wait or go to the cloud. A cloud model first is better."
+            )
     return out

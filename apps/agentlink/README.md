@@ -16,7 +16,8 @@ the per-binding **policy**, and the **audit log**. Adapters translate their prot
 ## Asking
 
 `POST /agent/pebble/v1/ask`: WAV → faster-whisper (on the Pi) → the binding's enabled read
-tools as facts → `stonepi_ai` function `pebble.reply` → piper → WAV. One ask at a time.
+tools as facts (searches picked by the `stonepi_ai` function `pebble.plan`) → `stonepi_ai`
+function `pebble.reply` → piper → WAV. One ask at a time.
 The audit records that an ask happened and its timings, never the words.
 
 Speech engines are optional installs: Notify → Sidekick → **Set up speech**, or `sudo stonepi-speech-setup`. They need a **64-bit OS**

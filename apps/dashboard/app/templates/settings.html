@@ -554,7 +554,7 @@
             <p class="hint">{{ p.blurb }}</p>
           </div>
           {% if p.secret %}
-          <a class="vault-owner-link" href="/settings?tab=vault#vault-{{ p.secret }}">{{ 'Replace key' if p.ready else 'Add key' }} in Vault <span aria-hidden="true">&rarr;</span></a>
+          <a class="vault-owner-link" href="/settings?tab=vault#vault-{{ p.secret }}">{{ 'Replace key' if p.key_set else ('Add key (optional)' if p.secret_optional else 'Add key') }} in Vault <span aria-hidden="true">&rarr;</span></a>
           {% endif %}
         </div>
         {% if p.local %}
@@ -564,7 +564,28 @@
             <input id="ai-ollama-url" type="url" name="ollama_url" value="{{ p.base_url }}" placeholder="http://192.168.1.20:11434" autocomplete="off" spellcheck="false" data-ai-ollama-url />
             <button class="btn btn-ghost" type="submit" name="action" value="ollama_url">Save URL</button>
           </div>
+          {% if p.base_url %}<p class="hint ai-server-status" data-ai-server-status aria-live="polite" hidden></p>{% endif %}
+          {% if p.insecure_key %}
+          <p class="banner banner-warn">The server key is sent over plain <code>http://</code>, so anyone on the network can read it. Use an <code>https://</code> URL and trust the server's certificate below.</p>
+          {% endif %}
         </div>
+        {% if p.https or p.tls_cert %}
+        <div class="ai-provider-extra" data-ai-cert>
+          <label class="ai-inline-label" for="ai-ollama-cert">Trusted certificate</label>
+          {% if p.tls_cert %}
+          <p class="hint">Trusted: only this certificate is accepted for the URL above.<br />SHA-256 <code class="ai-fingerprint">{{ p.tls_fingerprint }}</code></p>
+          {% else %}
+          <p class="hint">For a server with its own (self-signed) certificate. <strong>Fetch</strong> reads it, then compare the fingerprint with the one the server shows before you save it. A server with a certificate your devices already trust needs nothing here.</p>
+          {% endif %}
+          <textarea id="ai-ollama-cert" class="ai-cert" name="ollama_tls_cert" rows="4" spellcheck="false" autocomplete="off" placeholder="-----BEGIN CERTIFICATE-----" data-ai-cert-pem>{{ p.tls_cert }}</textarea>
+          <p class="hint ai-cert-note" data-ai-cert-note aria-live="polite" hidden></p>
+          <div class="row-actions">
+            <button class="btn btn-ghost" type="button" data-ai-cert-fetch>Fetch from server</button>
+            <button class="btn btn-primary" type="submit" name="action" value="ollama_cert">Trust this certificate</button>
+            {% if p.tls_cert %}<button class="btn btn-ghost" type="submit" name="action" value="ollama_cert:remove">Remove</button>{% endif %}
+          </div>
+        </div>
+        {% endif %}
         {% endif %}
         {% if p.ask_free %}
         <div class="ai-provider-extra ai-ask" role="group" aria-label="Gemini billing">
@@ -637,7 +658,7 @@
 
   <section class="card stack ai-span" id="ai-models">
     <h2 class="section-heading">{{ svg("ai") }} Models</h2>
-    <p class="muted">The models that tiers and jobs can use, and how each one is doing. Free means the request costs nothing on this key (Ollama, a Gemini free-tier key). Free requests still count toward the monthly limit below.</p>
+    <p class="muted">The models that tiers and jobs can use, and how each one is doing. Free means the request costs nothing on this key (Ollama, a Gemini free-tier key). Free cloud requests still count toward the monthly limit below; local (Ollama) ones don't.</p>
     <ul class="ai-models" data-ai-models></ul>
     <div class="ai-add-model">
       <h3>Add a model</h3>
@@ -667,7 +688,7 @@
   <section class="card stack ai-span" id="ai-usage">
     <h2 class="section-heading">{{ svg("watch") }} Monthly AI requests</h2>
     {% if ai.quota %}
-    <p class="muted">Every AI request from every app counts here, Free models too, as a safety net if a key is mislabelled. At the limit, apps use their non-AI paths until {{ ai.quota.resets_on }}.</p>
+    <p class="muted">Every cloud AI request from every app counts here, Free models too, as a safety net if a key is mislabelled. Local (Ollama) requests cost nothing and don't count. At the limit, cloud models are skipped (local ones keep working) and apps without one use their non-AI paths until {{ ai.quota.resets_on }}.</p>
     <p><strong>{{ "{:,}".format(ai.quota.used) }}</strong> of {{ "{:,}".format(ai.quota.limit) }} used this month{% if ai.quota.by_app %} ({% for app, n in ai.quota.by_app.items() %}{{ app|title }} {{ "{:,}".format(n) }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}.</p>
     <div class="vault-edit-row">
       <label class="visually-hidden" for="ai-quota-limit">Monthly limit</label>

@@ -86,7 +86,7 @@ Re-apply: `sudo bash /opt/stonepi/deploy/nftables/install-firewall.sh`
 
 ## AI and Studio
 
-AI keys (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) live in the Vault only and are shared by every app through `stonepi_ai`; the Ollama URL and the model order are in `ai-config.json` (Dashboard → Settings → AI). `STUDIO_LLM_BASE_URL` is no longer read. Generated Studio sites must satisfy FileServe hosting rules (see Studio prompt / `.cursor/skills/studio-fileserve`).
+AI keys (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and the optional `OLLAMA_API_KEY` for a model server that asks for one) live in the Vault only and are shared by every app through `stonepi_ai`; the Ollama URL, its optional pinned certificate (public, so not in the Vault) and the model order are in `ai-config.json` (Dashboard → Settings → AI). With a pinned certificate, Ollama calls trust only that certificate; a key over plain `http://` is flagged on the page. Only local providers get the `X-StonePi-*` job headers (function, class, tier); cloud providers never do. `STUDIO_LLM_BASE_URL` is no longer read. Generated Studio sites must satisfy FileServe hosting rules (see Studio prompt / `.cursor/skills/studio-fileserve`).
 
 ## Backup
 

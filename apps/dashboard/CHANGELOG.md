@@ -1,5 +1,27 @@
 # Changelog — Dashboard
 
+## Unreleased
+
+### Added
+- **Settings → AI → Ollama: Trusted certificate** for an `https://` server with its own CA or a
+  self-signed certificate: **Fetch from server** reads the server's published `/cert.pem` (else the
+  certificate it presents), checks it verifies the server, and shows its SHA-256 fingerprint to
+  compare with the server's; **Trust this certificate** saves it, **Remove** clears it.
+- **Settings → Vault → AI: Ollama server key** (`OLLAMA_API_KEY`, optional) for a server that asks
+  for a bearer key. The Ollama row links to it as "Add key (optional)", and warns when a key would
+  go over plain `http://`.
+- Pebble's **Question planning** (`pebble.plan`) is listed with Spoken replies, with its own model
+  order.
+- **Settings → AI:** the monthly request limit now says that only cloud requests count; local
+  (Ollama) ones are exempt.
+- **Settings → AI → Ollama (or compatible server):** the row shows the server's own status
+  ("Server up · 1 running · 2 waiting · qwen3.5:4b loaded") when it reports one; loaded after the
+  page, so a slow server never holds it up. Plain Ollama shows nothing extra.
+
+### Fixed
+- **Settings → AI: removing a model** asks in Dashboard's own confirm sheet, not the browser's
+  popup.
+
 ## 0.6.0 — 2026-11-01
 
 ### Security

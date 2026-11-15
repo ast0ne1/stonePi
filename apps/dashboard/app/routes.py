@@ -1405,6 +1405,7 @@ VAULT_KEY_CATALOG = [
             {"id": "GEMINI_API_KEY", "label": "Gemini API key", "hint": "Google AI Studio · free tier OK", "blurb": "Gemini models for every app. Then say on Settings → AI whether the key has billing.", "placeholder": "AIza…", "optional": True},
             {"id": "ANTHROPIC_API_KEY", "label": "Anthropic API key", "hint": "Claude models · starts with sk-ant-", "blurb": "Claude models for every app.", "placeholder": "sk-ant-…", "optional": True},
             {"id": "OPENAI_API_KEY", "label": "OpenAI API key", "hint": "GPT models · starts with sk-", "blurb": "GPT models for every app.", "placeholder": "sk-…", "optional": True},
+            {"id": "OLLAMA_API_KEY", "label": "Ollama server key", "hint": "Only if the server asks for one", "blurb": "Sent as a bearer key to the Ollama URL on Settings → AI, for a server or proxy that needs one. Plain Ollama doesn't.", "optional": True},
         ],
     },
     {
@@ -2229,6 +2230,9 @@ def settings_ai_save(request: Request, form: FormData = Depends(_form_body)):
         elif verb == "ollama_url":
             ai_settings.set_ollama_url(str(form.get("ollama_url") or ""))
             message = "Ollama URL saved." if str(form.get("ollama_url") or "").strip() else "Ollama URL removed."
+        elif verb == "ollama_cert":
+            fingerprint = ai_settings.set_ollama_cert("" if arg == "remove" else str(form.get("ollama_tls_cert") or ""))
+            message = f"Certificate trusted (SHA-256 {fingerprint[:23]}…)." if fingerprint else "Trusted certificate removed."
         elif verb == "quota":
             ai_settings.set_quota_limit(str(form.get("quota_limit") or ""))
             message = "Monthly AI request limit saved."
@@ -2259,6 +2263,38 @@ def settings_ai_ollama_models(request: Request, url: str = ""):
     try:
         target = url.strip() or ai_config.load()["providers"]["ollama"]["base_url"]
         return JSONResponse({"ok": True, "models": list_ollama_models(target)})
+    except Exception as exc:  # noqa: BLE001
+        return JSONResponse({"ok": False, "error": str(exc)[:200]}, status_code=400)
+
+
+@router.get("/api/settings/ai/ollama-status")
+def settings_ai_ollama_status(request: Request):
+    """The saved Ollama server's own status line, when it reports one (a shared AI gateway)."""
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    from stonepi_ai.client import server_status
+
+    try:
+        status = server_status()
+    except Exception:  # noqa: BLE001 - a status line is never worth an error
+        status = None
+    return JSONResponse({"ok": True, "status": status})
+
+
+@router.get("/api/settings/ai/ollama-cert")
+def settings_ai_ollama_cert(request: Request, url: str = ""):
+    """The certificate the https server presents, read without checking it, for the admin to
+    compare its fingerprint with the server's own before saving it as trusted."""
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    from stonepi_ai import config as ai_config
+    from stonepi_ai.client import fetch_server_cert
+
+    try:
+        target = url.strip() or ai_config.load()["providers"]["ollama"]["base_url"]
+        return JSONResponse({"ok": True, **fetch_server_cert(target)})
     except Exception as exc:  # noqa: BLE001
         return JSONResponse({"ok": False, "error": str(exc)[:200]}, status_code=400)
 

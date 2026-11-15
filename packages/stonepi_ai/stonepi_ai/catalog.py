@@ -29,6 +29,9 @@ class Provider:
     free: bool | None  # True always Free, False always Paid, None: asked per key (Gemini)
     local: bool = False
     blurb: str = ""
+    # The key is sent when it's in the Vault, but the provider works without one (Ollama;
+    # a server in front of it may ask for a bearer key).
+    secret_optional: bool = False
 
 
 PROVIDERS: tuple[Provider, ...] = (
@@ -39,8 +42,9 @@ PROVIDERS: tuple[Provider, ...] = (
              blurb="Claude models. Paid per use."),
     Provider("openai", "OpenAI", "openai", "https://api.openai.com/v1", "OPENAI_API_KEY", False,
              blurb="GPT models. Paid per use."),
-    Provider("ollama", "Ollama", "openai", "", "", True, local=True,
-             blurb="A model server on your network (or any OpenAI-compatible server). Free, but small models write less well."),
+    Provider("ollama", "Ollama (or compatible server)", "openai", "", "OLLAMA_API_KEY", True, local=True, secret_optional=True,
+             blurb="A model server on your network (or any OpenAI-compatible server). Free, but small models write less well. "
+                   "An API key and a trusted certificate are optional, for a server that asks for them."),
 )
 PROVIDER_IDS = tuple(p.id for p in PROVIDERS)
 _PROVIDERS = {p.id: p for p in PROVIDERS}
@@ -102,6 +106,14 @@ DEFAULT_TIERS: dict[str, tuple[str, ...]] = {
 }
 
 
+# What kind of job a function is, sent to local model servers so a shared one can put
+# waiting people first (backlog F23):
+#   interactive  someone is waiting for a short answer (Pebble, Dashboard's Test button)
+#   batch        background work that can wait (NewsCast)
+#   long         someone is waiting, but the output is big (Studio builds)
+KINDS: tuple[str, ...] = ("interactive", "batch", "long")
+
+
 @dataclass(frozen=True)
 class Function:
     id: str  # "<app>.<name>"
@@ -109,18 +121,23 @@ class Function:
     label: str
     tier: str  # suggested tier
     blurb: str = ""
+    kind: str = "batch"  # one of KINDS; every function declares it
 
 
 FUNCTIONS: tuple[Function, ...] = (
-    Function("newscast.summary", "newscast", "Summaries", "cheap", "2–4 sentence story summaries."),
-    Function("newscast.translate", "newscast", "Translation", "cheap", "Translates foreign-language stories."),
-    Function("newscast.importance", "newscast", "Importance scoring", "cheap", "Scores each story 1–5 for the paper."),
-    # Added with the podcast (F8): Function("newscast.podcast_rewrite", "newscast", "Podcast rewrite", "standard", ...)
-    Function("studio.spa", "studio", "Handy apps", "standard", "Builds small web apps."),
-    Function("studio.guide", "studio", "Stories and guides", "cheap", "Builds stories, quizzes and how-tos."),
-    Function("studio.game", "studio", "Games", "best", "Builds whole games: long output, quality matters."),
-    Function("pebble.reply", "pebble", "Spoken replies", "cheap", "1–3 sentence answers Pebble speaks aloud; speed matters."),
+    Function("newscast.summary", "newscast", "Summaries", "cheap", "2–4 sentence story summaries.", kind="batch"),
+    Function("newscast.translate", "newscast", "Translation", "cheap", "Translates foreign-language stories.", kind="batch"),
+    Function("newscast.importance", "newscast", "Importance scoring", "cheap", "Scores each story 1–5 for the paper.", kind="batch"),
+    # Added with the podcast (F8): Function("newscast.podcast_rewrite", "newscast", "Podcast rewrite", "standard", ..., kind="batch")
+    Function("studio.spa", "studio", "Handy apps", "standard", "Builds small web apps.", kind="long"),
+    Function("studio.guide", "studio", "Stories and guides", "cheap", "Builds stories, quizzes and how-tos.", kind="long"),
+    Function("studio.game", "studio", "Games", "best", "Builds whole games: long output, quality matters.", kind="long"),
+    Function("pebble.plan", "pebble", "Question planning", "cheap",
+             "Picks what to look up for a question (a short JSON plan, 6 seconds at most).", kind="interactive"),
+    Function("pebble.reply", "pebble", "Spoken replies", "cheap", "1–3 sentence answers Pebble speaks aloud; speed matters.", kind="interactive"),
 )
+# Not in FUNCTIONS (not routable on Dashboard), but sent as a function ID.
+SYSTEM_KINDS = {"system.test": "interactive"}
 _FUNCTIONS = {f.id: f for f in FUNCTIONS}
 
 APP_LABELS = {"newscast": "NewsCast", "studio": "Studio", "pebble": "Pebble"}
@@ -128,6 +145,14 @@ APP_LABELS = {"newscast": "NewsCast", "studio": "Studio", "pebble": "Pebble"}
 
 def function(function_id: str) -> Function | None:
     return _FUNCTIONS.get(function_id)
+
+
+def kind_of(function_id: str) -> str:
+    """The function's kind, or "" when it isn't in the catalog (the server picks its default)."""
+    fn = _FUNCTIONS.get(function_id)
+    if fn is not None:
+        return fn.kind
+    return SYSTEM_KINDS.get(function_id, "")
 
 
 def app_label(app_id: str) -> str:

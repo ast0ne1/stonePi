@@ -1,8 +1,9 @@
 """One spoken question → one spoken answer (PROTOCOL.md §7, pebble.md).
 
-WAV (16 kHz) → Whisper → context from the binding's read tools → stonepi_ai ``pebble.reply``
-→ piper → WAV (22.05 kHz). One ask at a time across the Pi. The audit log records that an
-ask happened and how long it took, never what was said.
+WAV (16 kHz) → Whisper → context from the binding's read tools (searches picked by
+stonepi_ai ``pebble.plan``) → stonepi_ai ``pebble.reply`` → piper → WAV (22.05 kHz). One ask
+at a time across the Pi. The audit log records that an ask happened and how long it took,
+never what was said.
 """
 
 from __future__ import annotations
@@ -236,7 +237,7 @@ def _plan_searches(
         prompt = f"{transcript}\n\n(The assistant had just said: {previous[1]})"
     try:
         result = stonepi_ai.complete(
-            "pebble.reply", system=PLANNER_PROMPT.format(tools="\n".join(lines), example=example), prompt=prompt,
+            "pebble.plan", system=PLANNER_PROMPT.format(tools="\n".join(lines), example=example), prompt=prompt,
             max_tokens=60, temperature=0, timeout=httpx.Timeout(PLANNER_MAX_S, connect=3.0), alert=False,
         )
         match = re.search(r"\{.*\}", result.text, re.S)

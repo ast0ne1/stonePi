@@ -1,5 +1,14 @@
 # Changelog — AgentLink
 
+## Unreleased
+
+### Changed
+- **Pebble's search planner uses its own AI job, `pebble.plan`** (Dashboard → Settings → AI →
+  Pebble → Question planning), so it can run on a different model from the spoken answer. It
+  starts with the same order as Spoken replies.
+- When the planner's 6 s limit runs out, only that ask moves to the next model; the model is no
+  longer benched for every app (platform AI fix, backlog B14).
+
 ## 0.6.0 — 2026-11-01
 
 ### Added
