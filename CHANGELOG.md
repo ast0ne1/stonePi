@@ -5,6 +5,11 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
 ## Unreleased
 
 ### Added
+- **Car Thing IR remote** (backlog F24): a Flirc USB IR receiver plugged into the Pi, with its
+  remote, drives the Car Thing panel and plays, pauses and changes the volume of Spotify and
+  StonePi Radio, also while the panel sleeps. Map buttons in Notify → Displays → Car Thing →
+  Remote. `stonepi_display`: Car Thing configs gain `remote.keys` (key, name, action). The Car
+  Thing udev rule also lets the panel service read the receiver.
 - **Platform AI (`stonepi_ai`) and a shared local model server** (backlog F23). The Ollama
   provider can now sit behind a server or proxy that several jobs share:
   - **Optional server key:** `OLLAMA_API_KEY` in Settings → Vault → AI is sent as a bearer key

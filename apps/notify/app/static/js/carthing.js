@@ -125,8 +125,8 @@
   // ── tabs ─────────────────────────────────────────────────────────────
   // The open tab is remembered, and #pages, #buttons, #idle or #look opens one directly.
   const tabs = root.querySelectorAll("[data-ct-tab]");
-  const TAB_HASH = { pages: "pages", controls: "buttons", idle: "idle", look: "look" };
-  const HASH_TAB = { pages: "pages", buttons: "controls", controls: "controls", idle: "idle", look: "look" };
+  const TAB_HASH = { pages: "pages", controls: "buttons", remote: "remote", idle: "idle", look: "look" };
+  const HASH_TAB = { pages: "pages", buttons: "controls", controls: "controls", remote: "remote", idle: "idle", look: "look" };
   const TAB_KEY = "stonepi-carthing-tab";
   const setTab = (name, remember = true) => {
     if (!TAB_HASH[name]) name = "pages";
@@ -258,6 +258,7 @@
   const pagesChanged = () => {
     renderPages();
     renderControls(); // "Go to page N" labels follow page names
+    renderRemote();
     renderAllowed();
     changed();
   };
@@ -778,7 +779,11 @@
       for (const [input, action] of Object.entries(config.controls)) {
         if (action && !keep.has(action)) config.controls[input] = null;
       }
+      (config.remote?.keys || []).forEach((row) => {
+        if (row.action && !keep.has(row.action)) row.action = null;
+      });
       renderControls();
+      renderRemote();
       changed();
     }),
   );
@@ -1174,6 +1179,176 @@
   pollStatus();
   setInterval(pollStatus, 10000);
 
+  // ── Remote (F24): IR receiver on the Pi; learn a button, map it to an action ──
+  const remoteRowsEl = root.querySelector("[data-ct-remote-rows]");
+  const remoteStatusEl = root.querySelector("[data-ct-remote-status]");
+  const remoteLearnBtn = root.querySelector("[data-ct-remote-learn]");
+  const remoteLearningEl = root.querySelector("[data-ct-remote-learning]");
+  const remoteKeys = () => {
+    if (!config.remote || !Array.isArray(config.remote.keys)) config.remote = { keys: [] };
+    return config.remote.keys;
+  };
+  const keyLabel = (key) =>
+    key
+      .replace(/^KEY_/, "")
+      .split("_")
+      .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+      .join(" ");
+  const actionOptions = (current) => {
+    const groups = {};
+    config.allowed_actions.forEach((id) => {
+      const a = actionsById[id];
+      if (!a || (pageOf(id) > config.pages.length && current !== id)) return;
+      (groups[a.group] = groups[a.group] || []).push(a);
+    });
+    return (
+      '<option value="">— Nothing —</option>' +
+      Object.entries(groups)
+        .map(
+          ([g, list]) =>
+            `<optgroup label="${g}">${list.map((a) => `<option value="${a.id}">${esc(pageOf(a.id) ? shortLabel(a.id) : a.label)}</option>`).join("")}</optgroup>`,
+        )
+        .join("")
+    );
+  };
+  const renderRemote = () => {
+    const rows = remoteKeys();
+    if (!rows.length) {
+      remoteRowsEl.innerHTML = '<tr><td colspan="4" class="muted">No buttons yet. Press Learn a button, then a button on the remote.</td></tr>';
+      return;
+    }
+    remoteRowsEl.innerHTML = rows
+      .map(
+        (row, i) => `<tr data-ct-remote-row="${i}">
+          <th scope="row"><input type="text" class="input" maxlength="40" value="${esc(row.label)}" aria-label="Name of the button sending ${esc(row.key)}" data-ct-remote-label /></th>
+          <td><select aria-label="What ${esc(row.label)} does" data-ct-remote-action>${actionOptions(row.action)}</select></td>
+          <td><code class="ct-remote-key">${esc(row.key)}</code></td>
+          <td class="ct-remote-tools">
+            <button type="button" class="btn btn-ghost" data-ct-remote-test title="Act as if this button was pressed">Test</button>
+            <button type="button" class="btn btn-ghost ct-wbtn" data-ct-remote-remove aria-label="Forget ${esc(row.label)}" title="Forget this button">✕</button>
+          </td>
+        </tr>`,
+      )
+      .join("");
+    remoteRowsEl.querySelectorAll("[data-ct-remote-row]").forEach((tr) => {
+      const row = rows[Number(tr.dataset.ctRemoteRow)];
+      tr.querySelector("[data-ct-remote-action]").value = row.action || "";
+    });
+  };
+  remoteRowsEl.addEventListener("input", (e) => {
+    const tr = e.target.closest("[data-ct-remote-row]");
+    if (!tr || !e.target.matches("[data-ct-remote-label]")) return;
+    remoteKeys()[Number(tr.dataset.ctRemoteRow)].label = e.target.value;
+    changed();
+  });
+  remoteRowsEl.addEventListener("change", (e) => {
+    const tr = e.target.closest("[data-ct-remote-row]");
+    if (!tr || !e.target.matches("[data-ct-remote-action]")) return;
+    remoteKeys()[Number(tr.dataset.ctRemoteRow)].action = e.target.value || null;
+    changed();
+  });
+  const remotePost = async (what, body) => {
+    try {
+      const res = await fetch(api(`remote/${what}`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-StonePi-CSRF": csrf },
+        body: JSON.stringify(body || {}),
+      });
+      return await res.json();
+    } catch {
+      return { ok: false, message: "No answer from Notify." };
+    }
+  };
+  remoteRowsEl.addEventListener("click", async (e) => {
+    const tr = e.target.closest("[data-ct-remote-row]");
+    if (!tr) return;
+    const i = Number(tr.dataset.ctRemoteRow);
+    if (e.target.closest("[data-ct-remote-remove]")) {
+      remoteKeys().splice(i, 1);
+      renderRemote();
+      changed();
+      return;
+    }
+    if (e.target.closest("[data-ct-remote-test]")) {
+      const row = remoteKeys()[i];
+      const out = await remotePost("press", { key: row.key });
+      const where = out.where === "pi" ? "ran on the Pi" : out.where === "panel" ? "sent to the panel" : "";
+      remoteStatusEl.textContent = out.ok && out.action ? `${row.label}: ${shortLabel(out.action)} ${where}.` : out.message || "That didn't work.";
+    }
+  });
+
+  let learnStarted = 0;
+  let learnTimer = null;
+  const describeStatus = (st) => {
+    if (!st.service) return st.message || "The Car Thing service isn't running.";
+    const devices = st.devices || [];
+    if (!st.reader && !devices.length) return "The receiver is only read on the Pi (Linux). Test still works here.";
+    if (!devices.length) return st.error || "No IR receiver found. Plug the Flirc into a USB port on the Pi.";
+    const d = devices[0];
+    let text = `Receiver: ${d.name}`;
+    if (!d.grabbed) text += " (not grabbed: its keys may also reach the Pi's console)";
+    if (st.last_key) text += ` · last button ${st.last_key.key} at ${new Date(st.last_key.at * 1000).toLocaleTimeString()}`;
+    return text;
+  };
+  const stopLearning = (text) => {
+    clearInterval(learnTimer);
+    learnTimer = null;
+    learnStarted = 0;
+    remoteLearnBtn.disabled = false;
+    remoteLearningEl.hidden = !text;
+    remoteLearningEl.textContent = text || "";
+  };
+  const pollRemote = async () => {
+    let st;
+    try {
+      const res = await fetch(api("remote/status"), { cache: "no-store" });
+      st = await res.json();
+    } catch {
+      st = { service: false, message: "Status unavailable." };
+    }
+    remoteStatusEl.textContent = describeStatus(st);
+    if (!learnStarted) return;
+    if (st.learned && st.learned.at * 1000 >= learnStarted - 2000) {
+      const key = st.learned.key;
+      const rows = remoteKeys();
+      let i = rows.findIndex((r) => r.key === key);
+      if (i < 0) {
+        const max = cat.max_remote_keys || 40;
+        if (rows.length >= max) {
+          stopLearning(`That's the most buttons a config can hold (${max}).`);
+          return;
+        }
+        rows.push({ key, label: keyLabel(key), action: null });
+        i = rows.length - 1;
+        changed();
+        stopLearning(`Learned ${key}. Choose what it does, then Save.`);
+      } else {
+        stopLearning(`${key} is already here (${rows[i].label}).`);
+      }
+      renderRemote();
+      remoteRowsEl.querySelector(`[data-ct-remote-row="${i}"] select`)?.focus();
+    } else if (!st.learning && Date.now() - learnStarted > 3000) {
+      stopLearning("No button arrived. Is the receiver plugged in and taught this button?");
+    }
+  };
+  remoteLearnBtn.addEventListener("click", async () => {
+    const out = await remotePost("learn");
+    if (!out.ok) {
+      remoteStatusEl.textContent = out.message || "Couldn't start learning.";
+      return;
+    }
+    learnStarted = Date.now();
+    remoteLearnBtn.disabled = true;
+    remoteLearningEl.hidden = false;
+    remoteLearningEl.textContent = "Press a button on the remote now…";
+    clearInterval(learnTimer);
+    learnTimer = setInterval(pollRemote, 1000);
+  });
+  pollRemote();
+  setInterval(() => {
+    if (tab === "remote" && !learnStarted) pollRemote();
+  }, 5000);
+
   // ── go ───────────────────────────────────────────────────────────────
   const renderAll = () => {
     renderBinds();
@@ -1181,6 +1356,7 @@
     renderPages();
     renderAllowed();
     renderControls();
+    renderRemote();
     renderBackground();
     renderSwatches();
     renderWeather();

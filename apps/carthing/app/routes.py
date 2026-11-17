@@ -154,6 +154,8 @@ def _client_config(caller: Caller, page: int = 0) -> dict[str, Any]:
         },
         "rev": caller.panel.get("rev") or "",
         "preview": caller.preview,
+        # IR remote (F24): only the real device listens; Notify's preview doesn't.
+        "remote": caller.kind == "device",
         **_clock_offset(),
     }
 
@@ -1107,10 +1109,19 @@ async def radio_cmd(request: Request):
     except Exception:
         body = {}
     body = body if isinstance(body, dict) else {}
-    cmd, arg = str(body.get("cmd") or ""), body.get("arg")
-    cfg = caller.config
+    import asyncio
+
+    out = await asyncio.to_thread(radio_run, caller.config, str(body.get("cmd") or ""), body.get("arg"))
+    if out.pop("denied", False):
+        return JSONResponse(out, status_code=403)
+    return out
+
+
+def radio_run(cfg: dict, cmd: str, arg: Any) -> dict[str, Any]:
+    """One Radio command, checked against the config's allowed actions (panel and IR remote)."""
     allowed = set(cfg["allowed_actions"])
     opts = _radio_cfg(cfg)
+    delta = number = 0
     if cmd == "vol":
         try:
             delta = max(-50, min(50, int(arg)))
@@ -1131,8 +1142,7 @@ async def radio_cmd(request: Request):
     else:
         action = ""
     if not action or action not in allowed:
-        return JSONResponse({"ok": False, "message": "That isn't allowed on this panel."}, status_code=403)
-    import asyncio
+        return {"ok": False, "message": "That isn't allowed on this panel.", "denied": True}
 
     def run() -> tuple[str, float | None]:
         if cmd == "play_pause":
@@ -1157,7 +1167,7 @@ async def radio_cmd(request: Request):
         return "", None
 
     try:
-        message, volume = await asyncio.to_thread(run)
+        message, volume = run()
     except Exception:
         logger.exception("radio command failed")
         return {"ok": False, "message": "That didn't work."}
@@ -1208,8 +1218,17 @@ async def music_cmd(request: Request):
     except Exception:
         body = {}
     body = body if isinstance(body, dict) else {}
-    cmd, arg = str(body.get("cmd") or ""), body.get("arg")
-    cfg = caller.config
+    import asyncio
+
+    out = await asyncio.to_thread(music_run, caller.config, str(body.get("cmd") or ""), body.get("arg"))
+    if out.pop("denied", False):
+        return JSONResponse(out, status_code=403)
+    return out
+
+
+def music_run(cfg: dict, cmd: str, arg: Any) -> dict[str, Any]:
+    """One Music command, checked against the config's allowed actions (panel and IR remote)."""
+    delta = number = 0
     allowed = set(cfg["allowed_actions"])
     opts = _music_cfg(cfg)
     if cmd == "vol":
@@ -1227,8 +1246,7 @@ async def music_cmd(request: Request):
     else:
         action = MUSIC_CMD_ACTION.get(cmd, "")
     if not action or action not in allowed:
-        return JSONResponse({"ok": False, "message": "That isn't allowed on this panel."}, status_code=403)
-    import asyncio
+        return {"ok": False, "message": "That isn't allowed on this panel.", "denied": True}
 
     def run() -> str:
         player = music.player
@@ -1259,7 +1277,7 @@ async def music_cmd(request: Request):
         return ""
 
     try:
-        message = await asyncio.to_thread(run)
+        message = run()
     except music.MusicError as exc:
         return {"ok": False, "code": exc.code, "message": str(exc)}
     return {"ok": True, "message": message}
@@ -1274,6 +1292,109 @@ def artwork(request: Request, key: str):
     if path is None:
         return Response(status_code=404)
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800, immutable"})
+
+
+# ── IR remote (F24) ───────────────────────────────────────────────────────────
+REMOTE_WAIT_S = 25.0
+
+
+def _remote_config() -> dict | None:
+    """The active config while the panel is switched on (what the remote acts on)."""
+    panel = state.panel_state()
+    if not panel or not panel.get("enabled"):
+        return None
+    return panel.get("config") or None
+
+
+def remote_playback(cfg: dict, action: str) -> dict[str, Any]:
+    """A remote key's ``music:*`` / ``radio:*`` action, run on the Pi like the panel's command."""
+    kind, _, rest = action.partition(":")
+    arg: Any = None
+    if rest.startswith("preset:"):
+        cmd, arg = "preset", rest[7:]
+    elif rest in ("vol_up", "vol_down"):
+        sign = 1 if rest == "vol_up" else -1
+        cmd = "vol"
+        # Music steps by percent (the panel sends its step); Radio counts presses.
+        arg = sign * int(_music_cfg(cfg)["volume_step"]) if kind == "music" else sign
+    else:
+        cmd = rest
+    run = music_run if kind == "music" else radio_run if kind == "radio" else None
+    if run is None:
+        return {"ok": False, "message": "Not a playback action."}
+    out = run(cfg, cmd, arg)
+    out.pop("denied", None)
+    return out
+
+
+def _wire_remote() -> None:
+    from app.remote import remote
+
+    remote.get_config = _remote_config
+    remote.run_playback = remote_playback
+
+
+_wire_remote()
+
+
+@router.get("/remote/wait")
+async def remote_wait(request: Request, since: int = -1):
+    """Long poll for the panel: screen actions from the IR remote, and playback it ran."""
+    import asyncio
+
+    from app.remote import remote
+
+    caller = _caller(request)
+    if caller.kind != "device":
+        return JSONResponse({"ok": False}, status_code=403)
+    out = await asyncio.to_thread(remote.wait, since, REMOTE_WAIT_S)
+    return {"ok": True, **out}
+
+
+@router.get("/internal/remote/status")
+def internal_remote_status(request: Request):
+    """Notify's Remote tab: is a receiver plugged in, the last key, a learned key."""
+    from stonepi_auth.internal import verify_internal
+
+    from app.remote import remote
+
+    if not verify_internal(state.session_secret(), "GET", "/internal/remote/status", request.headers):
+        return JSONResponse({"ok": False}, status_code=403)
+    return remote.status()
+
+
+@router.post("/internal/remote/learn")
+def internal_remote_learn(request: Request):
+    """Notify's Learn button: the next key pressed is reported instead of acted on."""
+    from stonepi_auth.internal import verify_internal
+
+    from app.remote import remote
+
+    if not verify_internal(state.session_secret(), "POST", "/internal/remote/learn", request.headers):
+        return JSONResponse({"ok": False}, status_code=403)
+    return remote.learn()
+
+
+@router.post("/internal/remote/press")
+async def internal_remote_press(request: Request):
+    """A key as if the receiver sent it (Notify's Test button; run-dev has no receiver)."""
+    from stonepi_auth.internal import verify_internal_v2
+
+    from app.remote import remote
+
+    raw = await request.body()
+    if not verify_internal_v2(state.session_secret(), "POST", "/internal/remote/press", request.headers, raw):
+        return JSONResponse({"ok": False}, status_code=403)
+    try:
+        body = json.loads(raw or b"{}")
+    except ValueError:
+        body = {}
+    key = str((body if isinstance(body, dict) else {}).get("key") or "").strip().upper()
+    if not carthing.remote_key_ok(key):
+        return JSONResponse({"ok": False, "message": "Not a key name."}, status_code=400)
+    import asyncio
+
+    return await asyncio.to_thread(remote.press, key)
 
 
 @router.get("/internal/music/catalog")

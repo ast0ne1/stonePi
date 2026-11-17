@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import ROOT_DIR
 from app.connector import connector
+from app.remote import remote
 from app.routes import router
 
 # Without this the connector's INFO lines (connected / showing the panel / disconnected)
@@ -20,9 +21,11 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     connector.start()
+    remote.start()  # IR receiver (F24), Linux only
     try:
         yield
     finally:
+        remote.stop()
         # Service stop (or Notify switching the panel off): hand the device its own web app back.
         connector.stop()
 

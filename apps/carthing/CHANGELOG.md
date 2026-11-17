@@ -1,5 +1,13 @@
 # Changelog — Car Thing panel
 
+## Unreleased
+
+### Added
+- **IR remote** (backlog F24): a USB IR receiver (Flirc; Gen1 `20a0:0001` and Gen2) in the Pi drives the panel from across the room. The service reads its key presses straight from `/dev/input` (plain Python, nothing to install) and grabs the receiver, so the keys never reach the Pi's console. Each key maps to an action in the config's new **Remote** list (Notify → Displays → Car Thing → Remote). **Music and Radio actions run on the Pi**, so play/pause, volume, next and presets work while the panel sleeps or is unplugged; the panel shows the result when it's awake. **Other actions go to the panel** over a new long poll (`GET /remote/wait`, device only) and run like a mapped button: the first press wakes the screensaver. Keys repeat-held are ignored (no hold actions yet), and a double send within 150 ms counts once. Signed `/internal/remote/status`, `/internal/remote/learn` and `/internal/remote/press` (v2, body signed) for Notify's Remote tab.
+
+### Changed
+- The Radio and Music command routes share their code with the remote (`radio_run`, `music_run`): same allowed-action checks, same replies.
+
 ## 0.6.0 — 2026-11-01
 
 ### Security

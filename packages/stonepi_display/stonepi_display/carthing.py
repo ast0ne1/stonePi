@@ -395,6 +395,68 @@ DEFAULT_CONTROLS: dict[str, str | None] = {
 }
 
 
+# ── IR remote (F24): a USB receiver on the Pi (Flirc) types keys; each key maps to an action ──
+MAX_REMOTE_KEYS = 40
+_REMOTE_KEY = re.compile(r"^KEY_[A-Z0-9_]{1,30}$")
+# What a freshly taught remote does before anyone maps it: the keys a Flirc is usually taught.
+DEFAULT_REMOTE_KEYS: tuple[dict[str, str], ...] = (
+    {"key": "KEY_UP", "label": "Up", "action": "prev"},
+    {"key": "KEY_DOWN", "label": "Down", "action": "next"},
+    {"key": "KEY_LEFT", "label": "Left", "action": "prev_page"},
+    {"key": "KEY_RIGHT", "label": "Right", "action": "next_page"},
+    {"key": "KEY_ENTER", "label": "OK", "action": "select"},
+    {"key": "KEY_BACKSPACE", "label": "Back", "action": "back"},
+    {"key": "KEY_ESC", "label": "Back", "action": "back"},
+    {"key": "KEY_HOME", "label": "Home", "action": "home"},
+    # Flirc's Full Keyboard has no media keys: these are the spare keys it does have.
+    {"key": "KEY_F13", "label": "Play / pause", "action": "music:play_pause"},
+    {"key": "KEY_F14", "label": "Next track", "action": "music:next"},
+    {"key": "KEY_F15", "label": "Previous track", "action": "music:prev"},
+    {"key": "KEY_PAGEUP", "label": "Volume up", "action": "music:vol_up"},
+    {"key": "KEY_PAGEDOWN", "label": "Volume down", "action": "music:vol_down"},
+    {"key": "KEY_END", "label": "Radio play / pause", "action": "radio:play_pause"},
+    *({"key": f"KEY_{n}", "label": f"Radio preset {n}", "action": f"radio:preset:{n}"} for n in range(1, RADIO_PRESETS + 1)),
+    # Media keys, for receivers or remotes that send them.
+    {"key": "KEY_PLAYPAUSE", "label": "Play / pause", "action": "music:play_pause"},
+    {"key": "KEY_NEXTSONG", "label": "Next track", "action": "music:next"},
+    {"key": "KEY_PREVIOUSSONG", "label": "Previous track", "action": "music:prev"},
+    {"key": "KEY_VOLUMEUP", "label": "Volume up", "action": "music:vol_up"},
+    {"key": "KEY_VOLUMEDOWN", "label": "Volume down", "action": "music:vol_down"},
+)
+
+
+def default_remote() -> dict[str, Any]:
+    return {"keys": [dict(k) for k in DEFAULT_REMOTE_KEYS]}
+
+
+def remote_key_ok(key: Any) -> bool:
+    return isinstance(key, str) and bool(_REMOTE_KEY.match(key))
+
+
+def _normalize_remote(raw: Any, allowed: set[str]) -> dict[str, Any]:
+    """``remote.keys``: key name → label → action. A key keeps its row (action None) when its
+    action isn't allowed, so the editor still shows it was learned."""
+    data = raw if isinstance(raw, dict) else None
+    rows_raw = data.get("keys") if data is not None and isinstance(data.get("keys"), list) else None
+    if rows_raw is None:
+        rows_raw = [dict(k) for k in DEFAULT_REMOTE_KEYS]
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in rows_raw:
+        if not isinstance(row, dict):
+            continue
+        key = str(row.get("key") or "").strip().upper()
+        if not remote_key_ok(key) or key in seen:
+            continue
+        seen.add(key)
+        action = str(row.get("action") or "").strip() or None
+        label = " ".join(str(row.get("label") or "").split())[:40] or key[4:].replace("_", " ").title()
+        rows.append({"key": key, "label": label, "action": action if action in allowed else None})
+        if len(rows) >= MAX_REMOTE_KEYS:
+            break
+    return {"keys": rows}
+
+
 def default_config(config_id: str = "default", name: str = "Default") -> dict[str, Any]:
     return {
         "id": config_id,
@@ -440,6 +502,7 @@ def default_config(config_id: str = "default", name: str = "Default") -> dict[st
         "weather": {"lat": None, "lon": None, "label": ""},
         "music": default_music(),
         "radio": default_radio(),
+        "remote": default_remote(),
     }
 
 
@@ -899,6 +962,7 @@ def normalize_config(raw: Any) -> dict[str, Any]:
     }
     out["music"] = _normalize_music(data.get("music"))
     out["radio"] = _normalize_radio(data.get("radio"))
+    out["remote"] = _normalize_remote(data.get("remote"), allowed)
     return out
 
 
@@ -1382,6 +1446,7 @@ def editor_catalog() -> dict[str, Any]:
         "live_lines": list(LIVE_LINES),
         "music_presets": MUSIC_PRESETS,
         "radio_presets": RADIO_PRESETS,
+        "max_remote_keys": MAX_REMOTE_KEYS,
         "radio_themes": [dict(t) for t in RADIO_THEMES],
         "music_looks": [dict(t) for t in MUSIC_LOOKS],
         "radio_looks": [dict(t) for t in RADIO_LOOKS],

@@ -1587,6 +1587,18 @@ details.alerts-section[open] > summary .section-heading::after { transform: rota
 .ct-controls tr.kind-long th, .ct-controls tr.kind-touch th { color: var(--muted); }
 .ct-controls tr.is-picked th { color: var(--accent); }
 .ct-controls tr.is-picked select { outline: 2px solid var(--focus); }
+/* Remote (F24): one learned button per row, stacked so it fits the editor's narrow column:
+   name + Test/✕ on top, the action under it, then the key name. */
+.ct-remote thead { display: none; }
+.ct-remote tbody, .ct-remote tr { display: block; }
+.ct-remote tr[data-ct-remote-row] { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ct-remote tr[data-ct-remote-row] > * { width: auto; padding: 0; }
+.ct-remote th .input { width: 100%; }
+.ct-remote td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+.ct-remote td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+.ct-remote-tools { grid-column: 2; grid-row: 1; white-space: nowrap; }
+.ct-remote-key { font-family: var(--font-mono, monospace); font-size: 0.75rem; color: var(--muted); }
+.ct-remote-status { color: var(--muted); margin: 0; }
 .ct-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px 12px; }
 .ct-actions legend { grid-column: 1 / -1; }
 .ct-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }

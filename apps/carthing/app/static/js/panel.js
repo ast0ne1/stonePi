@@ -1942,6 +1942,57 @@
     if (Math.abs(wheelAcc) >= 30) { onInput(wheelAcc > 0 ? "dial_cw" : "dial_ccw"); wheelAcc = 0; }
   }, { passive: false });
 
+  // ── IR remote (F24): the Pi reads the receiver; this long-polls for what it sends ──
+  // {input: action} is a screen action, run like a mapped button (the first press wakes the
+  // screensaver). {done: action} is playback the Pi already ran: show it, refresh what's on screen.
+  function remoteInput(action) {
+    lastInput = Date.now();
+    if (mode !== "active") { wake(); return; }
+    stripOnInput();
+    npTouched();
+    perform(action);
+  }
+  function remoteDone(ev) {
+    if (mode !== "active") return;
+    if (!ev.ok) { toast(ev.message || "That didn’t work."); return; }
+    if (ev.done.indexOf("music:") === 0) {
+      if (ev.message) toast(ev.message);
+      npSoon(700);
+      return;
+    }
+    if (ev.done === "radio:vol_up" || ev.done === "radio:vol_down") {
+      if (ev.volume != null && view.querySelector("[data-radio-vol]")) paintSkinVol(Math.round(+ev.volume * 100));
+      else if (ev.message) toast(ev.message);
+      return;
+    }
+    if (ev.message) toast(ev.message);
+    if (view.querySelector("[data-radio], [data-radio-screen]")) setTimeout(radioReload, 500);
+  }
+  var remoteSeq = -1, remoteBackoff = 0;
+  function remotePoll() {
+    fetch("remote/wait?since=" + remoteSeq, { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error("remote wait refused");
+        var first = remoteSeq < 0;
+        remoteSeq = res.seq;
+        remoteBackoff = 0;
+        if (!first) {
+          (res.events || []).forEach(function (ev) {
+            if (ev.input) remoteInput(ev.input);
+            else if (ev.done) remoteDone(ev);
+          });
+        }
+        setTimeout(remotePoll, 0);
+      })
+      .catch(function () {
+        remoteBackoff = Math.min(30000, (remoteBackoff || 1000) * 2);
+        remoteSeq = -1;
+        setTimeout(remotePoll, remoteBackoff);
+      });
+  }
+  if (cfg.remote) setTimeout(remotePoll, 1500);
+
   // ── Touch: tap selects what's under the finger; swipes map to actions ──
   var touch = null;
   document.addEventListener("pointerdown", function (e) {

@@ -598,7 +598,8 @@ def test_panel_js_keeps_the_strip_away_on_now_playing():
     # Radio player (screen or full-page widget) and full web pages.
     js = (Path(routes.__file__).parent / "static" / "js" / "panel.js").read_text(encoding="utf-8")
     assert """if (view.querySelector('[data-screen="music"], [data-np-full], .lay-web, [data-radio-screen], .lay-radio, .lay-np')) return;""" in js
-    assert js.count("stripOnInput();") == 2  # onInput and pointerdown; load and wake still call showStrip
+    # onInput, the IR remote's remoteInput and pointerdown; load and wake still call showStrip
+    assert js.count("stripOnInput();") == 3
 
 
 def test_panel_js_skin_clock_follows_the_pi():

@@ -1,5 +1,10 @@
 # Changelog — Notify
 
+## Unreleased
+
+### Added
+- **Car Thing → Remote tab** (backlog F24): for an IR receiver (Flirc) in the Pi. Shows whether a receiver is plugged in and the last button it sent. **Learn a button**, press one on the remote, then choose what it does from the same allowed actions as Buttons and give it a name; **Test** acts as if it was pressed (on the saved config); ✕ forgets it. Configs start with the usual keys mapped (arrows, OK, Back, Home, play/pause, next/previous, volume).
+
 ## 0.6.0 — 2026-11-01
 
 ### Changed

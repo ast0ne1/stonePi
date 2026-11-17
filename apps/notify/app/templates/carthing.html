@@ -51,7 +51,7 @@
       another config saves, then Use on panel puts it there. -#}
   <div class="ct-tabbar">
     <div class="seg ct-tabs" role="tablist" aria-label="Editor sections">
-      {% for t, label in [("pages", "Pages"), ("controls", "Buttons"), ("idle", "Idle"), ("look", "Look")] %}
+      {% for t, label in [("pages", "Pages"), ("controls", "Buttons"), ("remote", "Remote"), ("idle", "Idle"), ("look", "Look")] %}
       <button type="button" class="seg-btn" role="tab" data-ct-tab="{{ t }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
       {% endfor %}
     </div>
@@ -160,6 +160,21 @@
             {% endfor %}
           </div>
         </details>
+      </div>
+
+      {# ── Remote (F24): an IR receiver (Flirc) on the Pi; each remote button → an action ── #}
+      <div class="ct-pane stack" data-ct-pane="remote" hidden>
+        <p class="hint">A USB IR receiver (Flirc) in the Pi turns a remote's buttons into key presses. Teach it the remote once with Flirc's own app on a PC, plug it into the Pi, then press <strong>Learn a button</strong> and a button on the remote, and choose what it does. Only <em>allowed</em> actions are offered.</p>
+        <p class="ct-remote-status" data-ct-remote-status role="status">Looking for a receiver…</p>
+        <div class="row-actions">
+          <button type="button" class="btn btn-secondary" data-ct-remote-learn>Learn a button</button>
+          <span class="hint" data-ct-remote-learning hidden></span>
+        </div>
+        <table class="ct-controls ct-remote">
+          <thead><tr><th scope="col">Button</th><th scope="col">Does</th><th scope="col">Key</th><th scope="col"><span class="sr-only">Test or forget</span></th></tr></thead>
+          <tbody data-ct-remote-rows></tbody>
+        </table>
+        <p class="hint">Music and Radio actions run on the Pi, so they work while the panel sleeps or is unplugged. Other actions go to the panel; the first press wakes it from the screensaver. <strong>Test</strong> uses the config on the panel, so save first.</p>
       </div>
 
       {# ── Idle: when the screensaver starts, quiet hours, turning pages, the screensaver ── #}

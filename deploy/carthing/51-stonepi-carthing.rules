@@ -8,3 +8,9 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="1d6b", ATTR{idProduct}=="1014", ATTR{product}
 # Other ADB firmwares report Google's 18d1:4e40 (lsusb: "Nexus 7 (fastboot)").
 # If yet another Car Thing firmware shows a different id in `lsusb`, add a line for it here.
 SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="4e40", MODE="0660", GROUP="stonepi-carthing", ATTR{power/control}="on"
+# IR receiver (Flirc USB, Car Thing remote F24): a USB keyboard whose key presses the
+# stonepi-carthing service reads (and grabs, so they never reach the console login).
+# Gen1 is 20a0:0001, Gen2 20a0:0006; match the vendor so either works.
+# ":=" makes it final: Raspberry Pi OS's 99-com.rules sets every input device back to
+# GROUP="input" after this file, which left the receiver unreadable (seen on the Pi 2026-11-17).
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="20a0", MODE:="0660", GROUP:="stonepi-carthing"

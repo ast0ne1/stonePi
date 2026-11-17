@@ -278,3 +278,54 @@ def test_system_feed_gives_the_service_page_its_parts():
     assert (first["running"], first["line"], first["note"]) == (True, "4 feeds", "Summaries on the Pi")
     assert (second["running"], second["line"], second["note"]) == (False, "", "")
     assert feed["alerts"] == ["Pinboard isn't running"]
+
+
+# ── IR remote (F24): the Remote tab's calls to the panel service ──────────────
+
+
+def test_remote_status_when_the_panel_service_is_down(monkeypatch):
+    monkeypatch.setattr(carthing_routes, "_panel_signed", lambda *a, **k: None)
+    body = admin_client().get("/api/carthing/remote/status").json()
+    assert body["ok"] is False and body["service"] is False
+
+
+def test_remote_routes_are_admin_and_csrf_only(monkeypatch):
+    monkeypatch.setattr(carthing_routes, "_panel_signed", lambda *a, **k: None)
+    assert admin_client(is_admin=False).get("/api/carthing/remote/status").status_code in (302, 303, 403)
+    client = admin_client()
+    assert client.post("/api/carthing/remote/learn").status_code == 403
+    assert client.post("/api/carthing/remote/press", json={"key": "KEY_ENTER"}).status_code == 403
+
+
+def test_remote_press_checks_the_key_and_signs_the_body(monkeypatch):
+    import httpx
+    from stonepi_auth.internal import verify_internal_v2
+
+    sent = {}
+
+    def fake_post(url, content=b"", headers=None, timeout=None):
+        sent.update(url=url, content=content, headers=headers)
+        return httpx.Response(200, json={"ok": True, "action": "select", "where": "panel"})
+
+    monkeypatch.setattr(carthing_routes._panel_client, "post", fake_post)
+    client = admin_client()
+    bad = client.post("/api/carthing/remote/press", json={"key": "rm -rf"}, headers={"X-StonePi-CSRF": CSRF})
+    assert bad.status_code == 400
+    ok = client.post("/api/carthing/remote/press", json={"key": "key_enter"}, headers={"X-StonePi-CSRF": CSRF}).json()
+    assert ok == {"service": True, "ok": True, "action": "select", "where": "panel"}
+    assert sent["url"].endswith("/internal/remote/press")
+    assert verify_internal_v2(SECRET, "POST", "/internal/remote/press", sent["headers"], sent["content"])
+
+
+def test_remote_keys_survive_a_save():
+    client = admin_client()
+    cfg = carthing.active_config()
+    cfg["remote"] = {"keys": [{"key": "KEY_F13", "label": "Red", "action": "radio:preset:1"}]}
+    body = client.post("/api/carthing/config/default", json=cfg, headers={"X-StonePi-CSRF": CSRF}).json()
+    assert body["ok"] and body["config"]["remote"]["keys"] == [{"key": "KEY_F13", "label": "Red", "action": "radio:preset:1"}]
+    assert carthing.active_config()["remote"]["keys"][0]["key"] == "KEY_F13"
+
+
+def test_editor_has_the_remote_tab():
+    html = admin_client().get("/displays/carthing").text
+    assert 'data-ct-tab="remote"' in html and "data-ct-remote-learn" in html

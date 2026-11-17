@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from starlette.concurrency import run_in_threadpool
 from stonepi_auth.csrf import csrf_from_request, csrf_ok_request, set_csrf_cookie
 from stonepi_auth.http import request_is_https
-from stonepi_auth.internal import sign_internal, verify_internal
+from stonepi_auth.internal import sign_internal, sign_internal_v2, verify_internal
 from stonepi_display import carthing, spotify
 
 logger = logging.getLogger("notify.carthing")
@@ -388,6 +388,69 @@ def api_status(request: Request):
         return denied
     device = carthing.load_device()
     return {"ok": True, "enabled": device["enabled"], "paired_at": device["paired_at"], **_status()}
+
+
+# ── IR remote (F24): the Remote tab asks the panel service, which reads the receiver ──
+def _remote_reply(response: httpx.Response | None) -> dict | JSONResponse:
+    if response is None:
+        return {"ok": False, "service": False, "message": "The Car Thing service isn't running (switch the panel on under Setup)."}
+    try:
+        data = response.json()
+    except ValueError:
+        data = {}
+    if response.status_code != 200 or not isinstance(data, dict):
+        return {"ok": False, "service": True, "message": str((data or {}).get("message") or "The Car Thing service refused that.")}
+    return {"service": True, **data}
+
+
+@router.get("/api/carthing/remote/status")
+def api_remote_status(request: Request):
+    _, denied = _admin(request)
+    if denied is not None:
+        return denied
+    return _remote_reply(_panel_signed("GET", "/internal/remote/status"))
+
+
+@router.post("/api/carthing/remote/learn")
+def api_remote_learn(request: Request):
+    _, denied = _admin(request)
+    if denied is not None:
+        return denied
+    if not _api_csrf_ok(request):
+        return JSONResponse({"ok": False, "message": "Form expired — reload the page."}, status_code=403)
+    return _remote_reply(_panel_signed("POST", "/internal/remote/learn"))
+
+
+@router.post("/api/carthing/remote/press")
+async def api_remote_press(request: Request):
+    """Test a mapping without the remote: the panel acts as if the key arrived."""
+    _, denied = _admin(request)
+    if denied is not None:
+        return denied
+    if not _api_csrf_ok(request):
+        return JSONResponse({"ok": False, "message": "Form expired — reload the page."}, status_code=403)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    key = str((body if isinstance(body, dict) else {}).get("key") or "").strip().upper()
+    if not carthing.remote_key_ok(key):
+        return JSONResponse({"ok": False, "message": "Not a key name."}, status_code=400)
+    secret = _secret()
+    if not secret:
+        return _remote_reply(None)
+    raw = json.dumps({"key": key}).encode("utf-8")
+    path = "/internal/remote/press"
+    try:
+        response = _panel_client.post(
+            f"{PANEL_URL}{path}",
+            content=raw,
+            headers={**sign_internal_v2(secret, "POST", path, raw), "Content-Type": "application/json"},
+            timeout=5.0,
+        )
+    except httpx.HTTPError:
+        response = None
+    return _remote_reply(response)
 
 
 @router.post("/api/carthing/draft")
