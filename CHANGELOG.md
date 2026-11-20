@@ -43,6 +43,10 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
 - **Platform AI: a busy shared server** (error code `gateway_busy`) moves that job to the next
   model without cooling the server off for other apps; NewsCast's catch-up stops and resumes on
   its next refresh.
+- **Notify: the TRMNL Display preview is styled again on the Pi.** The platform CSP added in
+  0.6.0 blocked the TRMNL framework (CSS, JS and fonts from `https://trmnl.com`), so the builder
+  preview showed bare text while the device itself rendered fine. nginx now allows `trmnl.com` in
+  `script-src`, `style-src` and `font-src`.
 
 ## 0.6.0 — 2026-11-01
 
