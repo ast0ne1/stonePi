@@ -16,7 +16,7 @@ See AFL, Cricket, Rugby, and Football kick-offs and channels without juggling gu
 ## What it does
 
 - **Now** — on now + next ~24h, filter by sport (image tiles) and Football league chips; Football cards show each team's badge above its name (initials when there is no badge)
-- **Sources** — AusSportGuide (AU) + timezone.football and WheresTheMatch (Football); daily auto-refresh or manual Refresh (the popup asks "Refresh now?" with the detail below)
+- **Sources** — AusSportGuide (AU), World Rugby (international rugby) + timezone.football and WheresTheMatch (Football); daily auto-refresh or manual Refresh (the popup asks "Refresh now?" with the detail below)
 - **Settings** — city + IANA timezone; About
 
 ## Data sources
@@ -24,10 +24,11 @@ See AFL, Cricket, Rugby, and Football kick-offs and channels without juggling gu
 | Source | Owns |
 |--------|------|
 | **[AusSportGuide](https://ausportguide.com/)** | AFL, Cricket, Rugby (Kayo / Fox / FTA cues) |
+| **[World Rugby](https://www.world.rugby/tournaments/fixtures-results)** | International rugby (Tests, Nations Championship, Nations Cup, women's internationals, sevens) for the coming week; the same match on AusSportGuide becomes one card with its channel |
 | **timezone.football** | Football fixtures, competitions and channels in the Pi's own country; team badges |
 | **[WheresTheMatch](https://www.wheresthematch.com/?sportid=1)** | UK Football channels, merged into the same match (marked "(UK)" outside the UK) |
 
-AusSportGuide is scraped with Playwright + Chromium. The two Football guides are read over plain HTTP, with Chromium only when a site refuses a plain request. No paid APIs, mocks, or ICS. Labels use **Football** (never “soccer”).
+AusSportGuide is scraped with Playwright + Chromium; its front page covers one Australian day, so European evening rugby comes from World Rugby (its fixtures JSON, plain HTTP, kick-offs in UTC). The two Football guides are read over plain HTTP, with Chromium only when a site refuses a plain request. No paid APIs, mocks, or ICS. Labels use **Football** (never “soccer”).
 
 ### Team badges
 

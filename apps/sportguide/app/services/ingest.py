@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from app import db
-from app.collectors import ausportguide, wheresthematch
+from app.collectors import ausportguide, wheresthematch, worldrugby
 from app.timeutil import needs_daily_refresh
 
 logger = logging.getLogger("sportguide.ingest")
@@ -17,6 +17,7 @@ _state: dict[str, Any] = {"running": False, "last_error": None, "last_ok_at": No
 COLLECTORS: dict[str, Callable[[], list]] = {
     "ausportguide": ausportguide.fetch_listings,
     "wheresthematch": wheresthematch.fetch_listings,
+    "worldrugby": worldrugby.fetch_listings,
 }
 
 

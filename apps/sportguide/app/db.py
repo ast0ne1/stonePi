@@ -64,6 +64,7 @@ def init_db() -> None:
         for sid, name in (
             ("ausportguide", "AusSportGuide"),
             ("wheresthematch", "timezone.football + WheresTheMatch"),
+            ("worldrugby", "World Rugby"),
         ):
             conn.execute(
                 """
@@ -214,6 +215,58 @@ def _row_to_listing(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+RUGBY_MERGE_WINDOW_S = 90 * 60  # AusSportGuide lists broadcast start, often 30-45 min early
+
+
+def _side_keys(title: str) -> list[str]:
+    return [teams.team_key(s) for s in teams.teams_in_title(title)]
+
+
+def _same_side(a: str, b: str) -> bool:
+    # "hong kong" (AusSportGuide) and "hong kong china" (World Rugby) are one team.
+    if a.endswith(" w") != b.endswith(" w"):
+        return False
+    a, b = a.removesuffix(" w"), b.removesuffix(" w")
+    return a == b or a.startswith(b + " ") or b.startswith(a + " ")
+
+
+def _same_rugby_match(wr: dict[str, Any], au: dict[str, Any]) -> bool:
+    from app.timeutil import parse_utc
+
+    t1, t2 = parse_utc(str(wr.get("starts_at") or "")), parse_utc(str(au.get("starts_at") or ""))
+    if not t1 or not t2 or abs((t1 - t2).total_seconds()) > RUGBY_MERGE_WINDOW_S:
+        return False
+    s1, s2 = _side_keys(str(wr.get("title") or "")), _side_keys(str(au.get("title") or ""))
+    if len(s1) != 2 or len(s2) != 2:
+        return False
+    return (_same_side(s1[0], s2[0]) and _same_side(s1[1], s2[1])) or (
+        _same_side(s1[0], s2[1]) and _same_side(s1[1], s2[0])
+    )
+
+
+def merge_rugby_duplicates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One card per rugby match: a World Rugby row absorbs the AusSportGuide row for
+    the same match (its channels move across). Done on read so either source can
+    refresh on its own."""
+    wr_rows = [r for r in rows if r.get("source_id") == "worldrugby"]
+    if not wr_rows:
+        return rows
+    drop: set[int] = set()
+    for au in rows:
+        if au.get("source_id") != "ausportguide" or au.get("sport") != "rugby":
+            continue
+        for wr in wr_rows:
+            if _same_rugby_match(wr, au):
+                chans = list(wr.get("channels") or [])
+                for ch in au.get("channels") or []:
+                    if ch and ch.lower() not in {c.lower() for c in chans}:
+                        chans.append(ch)
+                wr["channels"] = chans
+                drop.add(id(au))
+                break
+    return [r for r in rows if id(r) not in drop]
+
+
 def query_listings(
     *,
     sport: str | None = None,
@@ -250,19 +303,12 @@ def query_listings(
     """
     with db() as conn:
         rows = conn.execute(sql, params).fetchall()
-    return [_row_to_listing(r) for r in rows]
+    return merge_rugby_duplicates([_row_to_listing(r) for r in rows])
 
 
 def count_on_now(starts_from: str, starts_to: str) -> int:
-    with db() as conn:
-        row = conn.execute(
-            """
-            SELECT COUNT(*) AS n FROM listings
-            WHERE starts_at >= ? AND starts_at <= ?
-            """,
-            (starts_from, starts_to),
-        ).fetchone()
-    return int(row["n"] if row else 0)
+    # Counted after the rugby merge so the display's number matches the cards.
+    return len(query_listings(starts_from=starts_from, starts_to=starts_to, limit=5000))
 
 
 def listing_count() -> int:
@@ -429,9 +475,50 @@ def set_approaching_sent(user_key: str, sent: dict[str, str]) -> None:
     set_pref(user_key, APPROACHING_SENT_KEY, json.dumps(sent))
 
 
+def _system_timezone() -> str:
+    """The Pi's own zone name (TZ, /etc/timezone, or the /etc/localtime link), if any."""
+    import os
+    from pathlib import Path
+    from zoneinfo import available_timezones
+
+    candidates = [os.environ.get("TZ", "")]
+    try:
+        candidates.append(Path("/etc/timezone").read_text(encoding="utf-8"))
+    except OSError:
+        pass
+    try:
+        link = os.readlink("/etc/localtime")
+        if "zoneinfo/" in link:
+            candidates.append(link.split("zoneinfo/", 1)[1])
+    except OSError:
+        pass
+    names = available_timezones()
+    for name in candidates:
+        name = (name or "").strip().lstrip(":")
+        if name in names and name not in ("UTC", "Etc/UTC"):
+            return name
+    return ""
+
+
 def household_timezone() -> str:
-    """Household timezone (display widget, and the default for new people)."""
-    return get_pref(LOCAL_KEY, "timezone", DEFAULT_TIMEZONE) or DEFAULT_TIMEZONE
+    """Household timezone (display widget, daily refresh hour, and the default for
+    new people). When no admin has saved one since prefs moved to each person:
+    the zone most people picked, then the Pi's own zone, then DEFAULT_TIMEZONE."""
+    saved = get_pref(LOCAL_KEY, "timezone", "")
+    if saved:
+        return saved
+    with db() as conn:
+        row = conn.execute(
+            """
+            SELECT value, COUNT(*) AS n FROM prefs
+            WHERE key = 'timezone' AND user_key != ? AND value != ''
+            GROUP BY value ORDER BY n DESC, value LIMIT 1
+            """,
+            (LOCAL_KEY,),
+        ).fetchone()
+    if row:
+        return str(row["value"])
+    return _system_timezone() or DEFAULT_TIMEZONE
 
 
 def user_timezone(user_key: str) -> str:

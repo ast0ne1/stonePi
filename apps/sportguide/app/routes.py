@@ -12,7 +12,7 @@ from fastapi.templating import Jinja2Templates
 from app import __asset_rev__, __github__, __github_user__, __version__, db
 from app.config import COMMON_TIMEZONES, ROOT_DIR, SPORT_LEAGUES, SPORTS, env
 from app.services import ingest
-from app.timeutil import enrich_listing_row, format_local, timezone_choices, window_utc
+from app.timeutil import enrich_listing_row, format_local, format_updated, timezone_choices, window_utc
 
 from stonepi_auth.brand import fonts_rev
 from stonepi_auth import login_url, logout_url
@@ -112,6 +112,7 @@ def _csrf_response(request: Request, name: str, ctx: dict) -> HTMLResponse:
     ctx.setdefault("app_github_user", __github_user__)
     ctx.setdefault("sso", bool(_session_secret()))
     ctx.setdefault("format_local", format_local)
+    ctx.setdefault("format_updated", format_updated)
     ctx.setdefault("refresh", ingest.refresh_status())
     from stonepi_auth.session import factory_admin_warning
 
@@ -362,6 +363,7 @@ def sources_page(request: Request, msg: str | None = None, error: str | None = N
             "user": user,
             "active": "sources",
             "sources": sources,
+            "timezone": db.user_timezone(_user_key(user)),
             "refresh": ingest.refresh_status(),
             "message": msg,
             "error": error,
@@ -517,7 +519,7 @@ async def settings_general(
     db.set_pref(uk, "city", city.strip())
     tz = timezone.strip()
     if tz not in COMMON_TIMEZONES:
-        tz = "Australia/Melbourne"
+        tz = db.household_timezone()
     db.set_pref(uk, "timezone", tz)
     # Admins (or standalone) also set the household timezone used by the
     # display widget and as the default for people who haven't picked one.

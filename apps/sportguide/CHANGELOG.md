@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **International rugby from World Rugby** (backlog B15). A new source, **World Rugby**, reads the fixtures behind world.rugby's Fixtures & Results for the coming week: Nations Championship, World Rugby Nations Cup, men's and women's internationals, sevens and other tournaments between national teams (club rugby stays with AusSportGuide). Kick-offs come in UTC, so they're right wherever you are. When AusSportGuide lists the same match, Now shows one card with its channel. Rugby gains a **Sevens** league chip.
+
+### Fixed
+- **AusSportGuide times before noon were 12 hours late.** The guide now prints 24-hour times ("03:30"), which were read as PM; this affected every sport from that source.
+- **AusSportGuide's Featured events are read**, including tomorrow's (a Saturday-night Test in Europe is often only there), without listing a match twice.
+- **Rugby internationals filed under Other**: the league now also uses the match's own competition line, and more national teams are recognised.
+- **A bogus always-LIVE card made of the page footer** (backlog B17), e.g. "AEDT - Sydney Change Try our free mobile app…" under AFL with every channel listed. The guide's clock line ("07:59pm | AEDT - Sydney") was read as a kick-off and the footer text as "Home - Away"; titles must now have two short sides and the clock is ignored.
+- **A browser-check page from AusSportGuide no longer empties its listings**: the refresh reports an error and keeps the last listings.
+- **"Updated" and "Last refreshed" on Settings → Sources were shown in UTC** (backlog B16); they now use your timezone ("Sat 21 Nov, 07:02").
+- **Household timezone fell back to Melbourne** when no admin had saved Settings → General since settings moved to each person, which moved the display widget's times and the daily refresh hour. It now falls back to the timezone people picked, then the Pi's own timezone.
+
 ## 0.0.10 — 2026-11-01
 
 ### Fixed

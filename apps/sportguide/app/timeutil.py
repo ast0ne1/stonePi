@@ -48,6 +48,17 @@ def format_local(iso_utc: str, tz_name: str | None) -> str:
     return local.strftime("%a %H:%M")
 
 
+def format_updated(iso_utc: str | None, tz_name: str | None) -> str:
+    """A stored UTC stamp ("2026-11-21T06:02:11Z") as "Sat 21 Nov, 07:02" in the person's zone."""
+    dt = parse_utc(str(iso_utc or ""))
+    if dt is None:
+        return str(iso_utc or "")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    local = dt.astimezone(resolve_tz(tz_name))
+    return f"{local:%a} {local.day} {local:%b}, {local:%H:%M}"
+
+
 def parse_utc(iso_utc: str) -> datetime | None:
     try:
         return datetime.strptime(iso_utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
@@ -196,12 +207,17 @@ _RUGBY_NATIONS = (
     "georgia", "portugal", "uruguay", "chile", "canada", "usa", "png", "papua new guinea",
     "cook islands", "lebanon", "british and irish lions", "lions", "wallabies",
     "all blacks", "springboks", "pumas", "kangaroos", "kiwis", "jillaroos", "kiwi ferns",
-    "wallaroos", "black ferns",
+    "wallaroos", "black ferns", "romania", "spain", "hong kong", "hong kong china",
+    "namibia", "zimbabwe", "kenya", "belgium", "netherlands", "germany", "switzerland",
+    "brazil", "paraguay", "korea", "south korea", "russia", "poland", "sweden",
+    "denmark", "ireland a", "england a", "australia a", "scotland a", "new zealand a",
 )
 _RUGBY_INTL_HINTS = (
     "test", "rugby championship", "bledisloe", "world cup", "pacific championship",
-    "pacific cup", "nations championship", "six nations",
+    "pacific cup", "nations championship", "nations cup", "six nations", "internationals",
+    "pacific nations", "autumn nations", "wxv",
 )
+_RUGBY_SEVENS = re.compile(r"\bsevens\b|\b7s\b", re.I)
 
 
 def _is_rugby_nation(side: str) -> bool:
@@ -209,13 +225,17 @@ def _is_rugby_nation(side: str) -> bool:
     return side in _RUGBY_NATIONS
 
 
-def normalize_rugby_league(title: str) -> str:
-    """Rugby title → one of RUGBY_LEAGUES. Title only: section blobs mix competitions."""
-    low = (title or "").lower()
+def normalize_rugby_league(title: str, competition: str = "") -> str:
+    """Rugby title → one of RUGBY_LEAGUES. ``competition`` is the listing's own
+    competition line (never a whole section blob: those mix competitions)."""
+    low = f"{title or ''} | {competition or ''}".lower()
     if "super rugby" in low:
         return "Super Rugby"
+    if _RUGBY_SEVENS.search(low):
+        return "Sevens"
     if any(h in low for h in _RUGBY_INTL_HINTS):
         return "Internationals"
+    low = (title or "").lower()
     body = re.sub(r"\s*\brugby (league|union)\b\s*$", "", low).strip()
     sides = re.split(r"\s+(?:-|vs\.?|v)\s+", body, maxsplit=1)
     if len(sides) == 2 and all(_is_rugby_nation(s) for s in sides):

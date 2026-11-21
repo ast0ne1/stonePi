@@ -29,6 +29,7 @@ ICON_HELPERS = (
 SOURCE_SITES: dict[str, str] = {
     "ausportguide": "https://ausportguide.com/",
     "wheresthematch": "https://www.wheresthematch.com/",
+    "worldrugby": "https://www.world.rugby/",
 }
 
 

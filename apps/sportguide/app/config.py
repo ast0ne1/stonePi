@@ -33,6 +33,7 @@ RUGBY_LEAGUES: tuple[str, ...] = (
     "NRLW",
     "Super Rugby",
     "Internationals",
+    "Sevens",
     "Other",
 )
 
