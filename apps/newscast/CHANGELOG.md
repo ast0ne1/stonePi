@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.0.13 — unreleased
+
+### Added
+- **Front page** (backlog F25): the day's stories laid out like a printed broadsheet, opened from the new newspaper button beside search (`/paper`). Masthead with your paper's name, a dateline with the full date being shown, the story count and the weather; a lead story with its photo and standfirst, a right rail of the other important stories, a band of the next ones, then one section per category with its quieter stories under **In brief**. Placement is fixed rules (importance, then a photo, then newest), never an AI call. Type is Sora and IBM Plex; Sand marks the active source.
+- **Three sources** under the masthead: **Live** (everything that came in for the day; your keyword filters still apply, the Briefing's limit, importance floor and category mix don't), **Briefing** (exactly the Briefing's list for that day) and **Paper** (the issue frozen at publish, the one that went to the reader, with back issues). The dateline says when the paper reached the reader, or "Published 06:30, not on the reader yet". Before today's paper is published, Paper shows yesterday's and says so. The source you used last is remembered.
+- **The published paper's story list is kept**: publishing now writes `news-<date>.json` next to the dated EPUB and txt, so a back issue reads the same after its stories expire. It is pruned and backed up with the EPUBs. Papers published before this have no list; Paper says so and links to that day's Briefing. Star, long-read and Open work on every source while the story still exists.
+- **Side boxes** beside the stories: Weather and What's on by default, plus Sport, Reminders and Price alerts. Each reads its app as you (the same signed calls Pebble uses) and only shows when the app is yours, answers within 1.5 s and has something to show; they always show current data, and on Paper their headers say "now" / "today" so they don't read as part of the issue. Price alerts never start a scan.
+- **Settings → General → Front page** (per person): **NewsCast opens on** Briefing (default) or Front page, the side boxes on or off, and their order.
+- **Print** (A4 or A3) from the front page: black on white whatever the theme, no buttons or menus; A4 in three columns with the rail under the lead, A3 in five with the lead across three. Chrome and Edge put "paper · date · Page n" at the foot of every page; Safari gets the line once at the end.
+- The Briefing has a newspaper button beside its day picker that opens the front page for the same day.
+
+### Fixed
+- **ABC stories no longer open with a wall of cricket scores** (backlog B18). ABC News pages carry a score rail of around 200 fixtures inside the article area, each with a hidden screen-reader sentence ("Mon, 21 Sept, 11:00 pm, Final score, QUE 358, NSW 6/359"), and the text extractor read them as the story's first paragraphs, in Standard and Strict mode alike. Before extracting, NewsCast now drops anything a page marks as hidden when printed (`hidePrint`, `no-print`, `d-print-none`, …) or for screen readers only (`sr-only`, `visually-hidden`, …). That also removes ABC's newsletter promo and BBC's related-links and "Published 18 hours ago" lines; other sources checked came out the same. On first start NewsCast empties its article cache (cached excerpts never expire) and takes the score rail out of stories already stored.
+
+### Changed
+- **Keep papers on reader also tidies the queue** (backlog U49). Papers older than that limit that never reached the reader drop out of the queue instead of piling up while the reader is asleep (they'd be deleted from the reader on arrival anyway). Checked on every push, whenever the queue is shown, and every 10 minutes for every account, whether or not auto-push is on. Today's and yesterday's papers always stay, queued Send files are never dropped, and a paper being uploaded is left alone. Dropped papers show as "Removed from the queue" under recent activity for a few hours. Off keeps everything, as before.
+- **The Briefing is at `/briefing`.** The menu's Briefing link, the day picker, and star and long-read redirects use it, so nothing bounces when Front page is your start page. `/` still opens the Briefing unless you chose Front page, and old `/?day=…` links keep working.
+- Paper JSON for the front page carries each story's importance and language; the EPUB and txt are unchanged.
+
 ## 0.0.12 — 2026-11-01
 
 ### Fixed

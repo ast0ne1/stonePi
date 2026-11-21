@@ -169,6 +169,7 @@ SETTINGS_SECTION_PANELS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]]
         ("network", "Network", ("network",)),
         ("interface", "Interface", ("interface",)),
         ("view", "View options", ("view",)),
+        ("frontpage", "Front page", ("frontpage",)),
     ),
     "publication": (
         ("naming", "Naming", ("naming",)),
@@ -203,6 +204,7 @@ SETTINGS_PANEL_ICONS: dict[str, str] = {
     "network": "network",
     "interface": "translation",
     "view": "sliders",
+    "frontpage": "publication",
     "naming": "publication",
     "stories": "today",
     "topics": "categories",
@@ -225,6 +227,7 @@ SETTINGS_PANEL_SUBTEXTS: dict[str, str] = {
     "network": "Hostname and LAN HTTPS",
     "interface": "Language and PaywallSkip",
     "view": "Briefing open link and label",
+    "frontpage": "Start on and side boxes",
     "naming": "Paper title pattern",
     "stories": "How many stories to keep",
     "topics": "Category mix and OPDS",
@@ -760,6 +763,18 @@ def logout_submit():
 
 
 @router.get("/")
+def home_page(request: Request, db: Annotated[Session, Depends(get_db)], day: str = "today"):
+    """NewsCast's entry point: the Briefing, or the front page for people who chose
+    Start on: Front page. Old ``/?day=...`` links still open the Briefing for that day."""
+    from app.services import front_page
+
+    if not request.query_params and front_page.start_on(db, _current_user_id(request)) == "paper":
+        # PrefixMiddleware adds /news on the Pi, as for every other redirect.
+        return RedirectResponse("/paper", status_code=303)
+    return briefing_page(request, db, day)
+
+
+@router.get("/briefing")
 def briefing_page(request: Request, db: Annotated[Session, Depends(get_db)], day: str = "today"):
     uid = _current_user_id(request)
     briefing_day = canonical_briefing_day(day)
@@ -812,7 +827,7 @@ def toggle_favourite(
 ):
     """The star: save a story to Saved (kept until unstarred), or remove it again."""
     story = _owned(db, Story, story_id, request)
-    nxt = "/saved" if next == "/saved" else briefing_path(day)
+    nxt = "/saved" if next == "/saved" else (_front_next(next) or briefing_path(day))
     if story is None:
         if _wants_json(request):
             return JSONResponse({"ok": False, "message": "Story not found."}, status_code=404)
@@ -836,9 +851,10 @@ def save_story_longread(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     day: Annotated[str, Form()] = "today",
+    next: Annotated[str, Form()] = "",
 ):
     story = _owned(db, Story, story_id, request)
-    nxt = briefing_path(day)
+    nxt = _front_next(next) or briefing_path(day)
     if story is None:
         return _form_error(request, "Story not found.", nxt, 404)
     if story.saved:
@@ -854,6 +870,151 @@ def save_story_longread(
     if _wants_json(request):
         return JSONResponse({"ok": True, "saved": True, "message": "Saved as a long-read."})
     return RedirectResponse("/saved", status_code=303)
+
+
+def _front_next(value: str) -> str:
+    """A front page URL to go back to after a story action (no-JS forms), or ""."""
+    raw = (value or "").strip()
+    if raw != "/paper" and not raw.startswith("/paper?"):
+        return ""
+    return "/paper" if "//" in raw or "\\" in raw else raw
+
+
+def _paper_day(key: str, uid: int, today: date) -> tuple[date, str, list[date]]:
+    """(day to show, note, back issues) for the Paper source."""
+    from app.services import front_page
+    from app.services.briefing import ISO_DAY_RE
+
+    papers = front_page.available_papers(user_id=uid)
+    raw = (key or "today").strip().lower()
+    if raw == "yesterday":
+        target = today - timedelta(days=1)
+    elif ISO_DAY_RE.fullmatch(raw):
+        try:
+            target = date.fromisoformat(raw)
+        except ValueError:
+            target = today
+    else:
+        target = today
+    note = ""
+    if target == today and today not in papers and (today - timedelta(days=1)) in papers:
+        target = today - timedelta(days=1)
+        note = "Today’s paper isn’t published yet, so this is yesterday’s issue."
+    return target, note, papers
+
+
+@router.get("/paper")
+def front_page_view(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    source: str = "",
+    day: str = "today",
+):
+    """The front page (F25): Live, Briefing or the published Paper, laid out like a broadsheet."""
+    from app.auth import _platform_user
+    from app.services import front_boxes, front_page
+    from app.services.briefing import ISO_DAY_RE, _local_today, dated_briefing_path, paper_day_for, read_paper_json
+    from app.services.cover_image import lead_story
+    from app.services.delivery import _latest_briefing_complete
+
+    uid = _current_user_id(request)
+    chosen = front_page.normalize_source(source)
+    if chosen:
+        front_page.remember_source(db, uid, chosen)
+    else:
+        chosen = front_page.stored_source(db, uid)
+    today = _local_today()
+    paper_meta: dict = {}
+    notes: list[str] = []
+    lead = None
+    back_issues: list[dict] = []
+    if chosen == "paper":
+        shown, note, papers = _paper_day(day, uid, today)
+        if note:
+            notes.append(note)
+        day_key = "today" if shown == today else shown.isoformat()
+        data = read_paper_json(shown, user_id=uid)
+        rows: list = []
+        if data is not None:
+            rows = front_page.paper_rows(db, data, user_id=uid)
+            # The same lead as the X3 cover.
+            picked = lead_story([{"title": row.title, "row": row} for row in rows])
+            lead = picked["row"] if picked else None
+            published = front_page._parse_when(data.get("published_at"))
+            task = _latest_briefing_complete(db, shown, user_id=uid)
+            sent = front_page._aware(task.completed_at) if task is not None and task.completed_at else None
+            paper_meta = {
+                "title": data.get("paper_title") or paper_naming.paper_display_title(db, shown),
+                "published": published.astimezone().strftime("%H:%M") if published else "",
+                "sent": sent.astimezone().strftime("%H:%M") if sent else "",
+                "sent_other_day": bool(sent and sent.astimezone().date() != shown),
+                "sent_date": (sent.astimezone().strftime("%d %b").lstrip("0") if sent else ""),
+            }
+        elif dated_briefing_path(shown, user_id=uid).exists():
+            paper_meta = {"before_front_pages": True}
+        else:
+            paper_meta = {"missing": True}
+        for issue in papers:
+            back_issues.append(
+                {
+                    "key": "today" if issue == today else issue.isoformat(),
+                    "label": "Today" if issue == today else f"{issue.strftime('%a')} {issue.day} {issue.strftime('%b')}",
+                    "active": issue == shown,
+                }
+            )
+        dateline_date = front_page.long_date(shown)
+        title = paper_meta.get("title") or paper_naming.paper_display_title(db, shown)
+    else:
+        day_key = canonical_briefing_day(day)
+        if chosen == "live":
+            stories = front_page.live_stories(db, day_key, user_id=uid)[: front_page.LIVE_MAX]
+        else:
+            stories = front_page.briefing_source_stories(db, day_key, user_id=uid)
+        rows = front_page.story_rows(db, stories, user_id=uid)
+        if day_key == "all":
+            first, last = front_page.retention_range(today)
+            dateline_date = front_page.date_range(first, last)
+            shown = today
+        else:
+            shown = paper_day_for(day_key) or today
+            dateline_date = front_page.long_date(shown)
+        title = paper_naming.paper_display_title(db, shown)
+    layout = front_page.build_layout(rows, lead=lead)
+    platform_user = _platform_user(request) if platform_managed_settings() else None
+    boxes = front_boxes.load_boxes(db, uid, platform_user, current_labels=chosen == "paper")
+    weather = next((box for box in boxes if box["key"] == "weather"), None)
+    switch = []
+    for key in front_page.SOURCES:
+        # The day carries over; Paper has no "All", so that opens today's issue.
+        target_day = "today" if key == "paper" and day_key == "all" else day_key
+        query = f"?source={key}" + (f"&day={target_day}" if target_day and target_day != "today" else "")
+        switch.append({"key": key, "label": front_page.SOURCE_LABELS[key], "href": f"/paper{query}", "active": key == chosen})
+    here = f"/paper?source={chosen}" + (f"&day={day_key}" if day_key and day_key != "today" else "")
+    return render(
+        request,
+        "paper.html",
+        {
+            **_base_context(request, db, "paper"),
+            "fp_source": chosen,
+            "fp_day": day_key,
+            "fp_day_label": briefing_day_label(day_key) if chosen != "paper" and ISO_DAY_RE.fullmatch(day_key or "") else "",
+            "fp_switch": switch,
+            "fp_here": here,
+            "fp_title": title,
+            "fp_dateline_date": dateline_date,
+            "fp_layout": layout,
+            "fp_notes": notes,
+            "fp_paper": paper_meta,
+            "fp_back_issues": back_issues,
+            "fp_boxes": boxes,
+            "fp_weather": weather,
+            "fp_briefing_href": briefing_path(day_key),
+            "fp_settings_href": settings_path("device", "frontpage"),
+            "fp_publish_at": briefing_publish_at(db),
+            "briefing_article_open_enabled": article_links.briefing_article_open_enabled(db, uid),
+        },
+        db=db,
+    )
 
 
 @router.get("/search")
@@ -1239,6 +1400,28 @@ def library_page():
 
 
 
+def _front_page_settings_context(db: Session, uid: int) -> dict:
+    """Settings → General → Front page (F25), per person."""
+    from app.services import front_boxes, front_page
+
+    return {
+        "front_start": front_page.start_on(db, uid),
+        "front_start_choices": front_page.START_CHOICES,
+        "front_boxes": front_boxes.box_settings(db, uid),
+        "front_boxes_available": platform_managed_settings(),
+    }
+
+
+def _save_front_page_settings(db: Session, uid: int, form) -> None:
+    from app.services import front_boxes
+
+    start = str(form.get("front_start") or "").strip().lower()
+    user_settings_service.set_value(db, uid, "front_start", "paper" if start == "paper" else "briefing")
+    order = [part.strip() for part in str(form.get("front_boxes_order") or "").split(",") if part.strip()]
+    enabled = {str(value) for value in form.getlist("front_box")}
+    front_boxes.save_box_settings(db, uid, order, enabled)
+
+
 def _settings_page_context(
     request: Request,
     db: Session,
@@ -1385,6 +1568,7 @@ def _settings_page_context(
         "article_link_label_default": article_links.DEFAULT_ARTICLE_LINK_LABEL,
         "briefing_article_open_enabled": article_links.briefing_article_open_enabled(db, uid),
         "briefing_article_open_button": article_links.briefing_article_open_button(db, uid),
+        **_front_page_settings_context(db, uid),
         "household_users": users_service.list_users(db),
         "login_qr_user": None,
         "login_qr_svg": None,
@@ -2069,6 +2253,8 @@ async def save_settings(
                 "article_link_label",
                 article_links.normalize_article_link_label(str(form.get("article_link_label") or "")),
             )
+        if form.get("front_page_form"):
+            _save_front_page_settings(db, session.user_id, form)
         # Briefing View options — default-on flags; unchecked checkboxes omit the key.
         user_settings_service.set_value(
             db,

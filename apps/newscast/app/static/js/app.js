@@ -632,6 +632,29 @@ function bindSheet(sheet) {
 bindSheetOpeners();
 document.querySelectorAll("[data-sheet]").forEach(bindSheet);
 
+// Settings → General → Front page: move side boxes up and down; the hidden field keeps the order.
+document.querySelectorAll("[data-front-boxes]").forEach((group) => {
+  const list = group.querySelector("ol");
+  const order = group.querySelector("[data-front-boxes-order]");
+  if (!list || !order) return;
+  const sync = () => {
+    order.value = Array.from(list.querySelectorAll("[data-front-box]")).map((row) => row.dataset.frontBox).join(",");
+  };
+  group.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-front-box-move]");
+    if (!button) return;
+    const row = button.closest("[data-front-box]");
+    if (!row) return;
+    if (button.dataset.frontBoxMove === "-1" && row.previousElementSibling) {
+      list.insertBefore(row, row.previousElementSibling);
+    } else if (button.dataset.frontBoxMove === "1" && row.nextElementSibling) {
+      list.insertBefore(row.nextElementSibling, row);
+    }
+    sync();
+    button.focus();
+  });
+});
+
 function openFeedFromHash() {
   const match = /^#feed-(\d+)$/.exec(window.location.hash || "");
   if (!match) return;

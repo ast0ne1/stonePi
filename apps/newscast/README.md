@@ -39,7 +39,8 @@ Household “what’s worth reading today” without five news apps — fetch, d
 
 | Tab | What it is for |
 | --- | --- |
-| **Briefing** | Today / Yesterday / All (publish date), filters, star, bookmark as long-read |
+| **Briefing** | Today / Yesterday / All (publish date), filters, star, bookmark as long-read (`/briefing`) |
+| **Front page** | The newspaper button beside search (`/paper`): the day laid out like a broadsheet from Live, Briefing or the published Paper (back issues), side boxes, print A4/A3 |
 | **Saved** | Paste a URL; scrape full text into the next briefing |
 | **Reader** | Status (delivery health, OPDS, queue), Library and Send (upload EPUB/PDF) |
 | **Settings** | Sources (feeds: enable/mute, schedule, scrape vs RSS, keywords) and General (incl. PaywallSkip), Publication, Schedule, Filters, Translation, AI, Reader, Notifications, Categories, Catalog, Backup/Restore — Users/Update when solo |
@@ -80,7 +81,7 @@ The paper uses one layout that reads the same on both firmwares:
 - **Page breaks:** only at new chapter files (cover, section page, source).
 - **Hierarchy:** bold, italic and spacing, since neither firmware applies font size, colour or borders.
 
-**Reader firmware** (Auto-detect / CrossPoint / CrossInk) only adds optional CrossInk extras. **Keep papers on reader** prunes older NewsCast papers from your folder on each push. Re-sending an unchanged paper is skipped; a changed one replaces NewsCast's own copy.
+**Reader firmware** (Auto-detect / CrossPoint / CrossInk) only adds optional CrossInk extras. **Keep papers on reader** prunes older NewsCast papers from your folder on each push, and drops queued papers older than that limit that never got there (Send files stay queued). Re-sending an unchanged paper is skipped; a changed one replaces NewsCast's own copy.
 
 ### Kobo (KOReader)
 
@@ -99,6 +100,16 @@ The **Reader** section has one job per tab:
 Queued items are `crosspoint` sync tasks. Files show as **File · {name}** and never as "Today's paper". Nothing uploads until the reader is online, via **Push now** or push-when-online.
 
 OPDS catalogs already list Daily Briefings and Library. Queue state does not affect OPDS visibility.
+
+### Front page (`/paper`)
+
+| Source | Stories shown |
+|------|----------------|
+| **Live** | Everything ingested for the day within retention, ranked by importance; keyword filters apply, the Briefing limit, importance floor and category mix don't |
+| **Briefing** | The Briefing's list for that day, minus long-reads |
+| **Paper** | The issue frozen at publish (`briefings/<user>/news-<date>.json`, written with the EPUB), so back issues survive story expiry |
+
+Placement: lead (on Paper the same story as the X3 cover), rail of importance 4+, a band of the next three 3–4s, then one section per category with importance 1–2 under In brief. Side boxes (Weather, What's on, Sport, Reminders, Price alerts) call the other apps' signed `POST /api/internal/agent` on loopback as the signed-in person, 1.5 s budget, 60 s cache; they need StonePi sign-in. Settings → General → Front page has **NewsCast opens on** (Briefing / Front page) and the boxes. Print sets `@page` A4 or A3 from the page's Print button.
 
 ### Briefing days vs frozen paper
 

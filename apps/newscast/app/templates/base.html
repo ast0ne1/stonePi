@@ -13,6 +13,7 @@
     {% from "stonepi/head.html" import brand_head, brand_tail %}
     {{ brand_head("newscast", fonts_rev) }}
     <link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}-{{ asset_rev }}" />
+    {% block head %}{% endblock %}
     {{ brand_tail(fonts_rev) }}
   </head>
   <body>
@@ -27,6 +28,9 @@
           <p class="status-pill {% if ingest.running %}is-busy{% elif ingest.last_error %}is-error{% endif %}" data-ingest-pill hidden>
             {% if ingest.running %}{{ t("Refreshing") }}{% elif ingest.last_error %}{{ t("Error") }}{% else %}{{ t("Idle") }}{% endif %}
           </p>
+          <a class="icon-btn topbar-paper{% if active == 'paper' %} is-active{% endif %}" href="/paper" aria-label="{{ t('Front page') }}" title="{{ t('Front page') }}"{% if active == 'paper' %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v9a2 2 0 0 1-2 2"/><path d="M7 8h7M7 11.5h3M7 15h3M12.5 11.5h1.5v3.5h-1.5z"/></svg>
+          </a>
           {{ header_search("/search", t("Search all articles"), app="newscast") }}
           <form method="post" action="/ingest" class="refresh-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
@@ -71,7 +75,7 @@
       </main>
 
       <nav class="nav" aria-label="Main">
-        <a href="/" class="{% if active == 'briefing' %}is-active{% endif %}">
+        <a href="/briefing" class="{% if active == 'briefing' %}is-active{% endif %}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M8 4v13a3 3 0 0 0 3 3h8"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
           <span>{{ t("Briefing") }}</span>
         </a>

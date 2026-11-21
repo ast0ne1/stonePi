@@ -2967,3 +2967,45 @@ html:has(.login-body),
   .app { grid-template-columns: 220px 1fr; }
   .nav a { padding: 10px 12px; font-size: 0.92rem; gap: 10px; }
 }
+
+/* Front page (F25): the newspaper button beside search, styled like EventTrakr's map
+   button (structural selector, so the shared header classes stay as they are). */
+.topbar .topbar-paper {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+.topbar .topbar-paper svg { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.topbar .topbar-paper:hover,
+.topbar .topbar-paper.is-active {
+  color: var(--text);
+  border-color: var(--border-control);
+  background: var(--surface-hover);
+}
+@media print {
+  .topbar-paper { display: none; }
+}
+
+/* Settings → General → Front page: side boxes with move up/down. */
+.front-boxes { border: 0; margin: 0; padding: 0; min-width: 0; }
+.front-boxes legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.front-box-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 0; }
+.front-box-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.front-box-row:first-child { border-top: 0; }
+.front-box-row .check { margin: 0; flex: 1 1 auto; min-width: 0; }
+.front-box-app { color: var(--muted); font-weight: 400; }
+.front-box-move { display: inline-flex; gap: 2px; }
+.front-box-row:first-child [data-front-box-move="-1"],
+.front-box-row:last-child [data-front-box-move="1"] { visibility: hidden; }

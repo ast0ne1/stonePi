@@ -56,7 +56,7 @@ def test_specific_dates_normalise_and_round_trip():
     assert canonical_briefing_day("2026-10-02") == "today"  # future
     assert canonical_briefing_day("all") == "all"
     # Starring or saving a story on a picked day returns to that day.
-    assert briefing_path("2026-09-25") == "/?day=2026-09-25"
+    assert briefing_path("2026-09-25") == "/briefing?day=2026-09-25"
     assert briefing_day_label("2026-09-05") == "5 Sep"
     assert briefing_day_label("today") == ""
 
@@ -86,7 +86,7 @@ def test_day_options_cover_the_retention_window():
         "2026-09-23",
     ]
     assert options[0]["name"] == "Today" and options[2]["name"] == "Sunday"
-    assert options[3]["href"] == "/?day=2026-09-26"
+    assert options[3]["href"] == "/briefing?day=2026-09-26"
     has = {option["key"]: option["has_stories"] for option in options}
     assert has["today"] and has["2026-09-26"]
     assert not has["yesterday"]

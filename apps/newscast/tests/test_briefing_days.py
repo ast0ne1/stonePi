@@ -24,9 +24,9 @@ def test_normalize_briefing_day():
 def test_briefing_path_for_day_filters():
     from app.services.briefing import briefing_path
 
-    assert briefing_path("today") == "/"
-    assert briefing_path("yesterday") == "/?day=yesterday"
-    assert briefing_path("all") == "/?day=all"
+    assert briefing_path("today") == "/briefing"
+    assert briefing_path("yesterday") == "/briefing?day=yesterday"
+    assert briefing_path("all") == "/briefing?day=all"
 
 
 def test_today_vs_yesterday_selection(monkeypatch):

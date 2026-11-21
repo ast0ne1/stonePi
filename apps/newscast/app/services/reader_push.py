@@ -21,6 +21,8 @@ from app.services.paper_naming import day_from_briefing_path, paper_download_nam
 logger = logging.getLogger("newscast.reader_push")
 UPLOAD_TIMEOUT = httpx.Timeout(60.0, connect=5.0)
 MAX_PRUNE_PER_PUSH = 10
+# The scheduler tick tidies every account's queue this often (it's a DB query, no reader).
+EXPIRE_EVERY = timedelta(minutes=10)
 # Background push: something queued opens a window (Settings → Reader, default 30 min).
 # Inside it the reader is looked for every few seconds (default 15) until it answers;
 # after it the queue waits for Push now and the owner gets one "not delivered" alert.
@@ -44,6 +46,7 @@ _push_locks: dict[str, threading.Lock] = {}
 _push_locks_guard = threading.Lock()
 _sending: set[str] = set()
 _missed_alerted: set[tuple[int, datetime]] = set()
+_last_expire_run: datetime | None = None
 
 
 class ReaderConflict(RuntimeError):
@@ -353,6 +356,65 @@ def _prepare_http_resend(db: Session, host: str, task: SyncTask, digest: str, de
     return False
 
 
+def _keep_cutoff(db: Session, user_id: int, today: date | None = None) -> tuple[int, date] | None:
+    """(days, first day kept) for Keep papers on reader, or None when it's Off."""
+    from app.services import reader_config
+
+    keep = reader_config.reader_keep_days(db, user_id)
+    if keep <= 0:
+        return None
+    keep = max(keep, settings.MIN_READER_KEEP_DAYS)
+    current = today or datetime.now().astimezone().date()
+    return keep, current - timedelta(days=keep - 1)
+
+
+def expire_stale_queue(db: Session, user_id: int, *, today: date | None = None) -> int:
+    """Drop queued papers older than Keep papers on reader, so a reader that stayed asleep
+    doesn't come back to a long list of old papers (they'd be pruned on arrival anyway).
+
+    Only papers: Send / library files stay queued until they go or you remove them. The
+    tasks are marked ``expired`` (not deleted) and show under recent activity for a while.
+    """
+    from app.services.delivery import briefing_day_for_task
+
+    cut = _keep_cutoff(db, int(user_id), today)
+    if cut is None:
+        return 0
+    keep, cutoff = cut
+    now = utcnow()
+    expired = 0
+    for task in pending_crosspoint(db, user_id=int(user_id)):
+        if task.task_id in _sending or _is_library_task(task):
+            continue
+        day = briefing_day_for_task(task)
+        if day is None or day >= cutoff:
+            continue
+        task.status = "expired"
+        task.completed_at = now
+        task.error_message = f"Older than {keep} days (Keep papers on reader)"
+        expired += 1
+    if expired:
+        db.commit()
+        logger.info("expired %s old queued paper(s) for user %s", expired, user_id)
+    return expired
+
+
+def expire_all_stale_queues(db: Session, *, today: date | None = None, now: datetime | None = None) -> int:
+    """Every active account, at most every EXPIRE_EVERY: readers can stay asleep for days,
+    and the queue shouldn't wait for a push (or for auto-push to be on) to be tidied."""
+    from app.models import User
+
+    global _last_expire_run
+    when = _as_utc(now or utcnow())
+    if _last_expire_run is not None and when - _last_expire_run < EXPIRE_EVERY:
+        return 0
+    _last_expire_run = when
+    total = 0
+    for user in db.query(User).filter(User.active.is_(True)).all():
+        total += expire_stale_queue(db, int(user.id), today=today)
+    return total
+
+
 def prune_reader_papers(
     db: Session,
     host: str,
@@ -365,15 +427,12 @@ def prune_reader_papers(
     Only files NewsCast itself uploaded (completed tasks) are touched, never Send /
     library files, and today's and yesterday's papers always stay.
     """
-    from app.services import reader_config
     from app.services.delivery import briefing_day_for_task
 
-    keep = reader_config.reader_keep_days(db, user_id)
-    if keep <= 0:
+    cut = _keep_cutoff(db, int(user_id), today)
+    if cut is None:
         return 0
-    keep = max(keep, settings.MIN_READER_KEEP_DAYS)
-    current = today or datetime.now().astimezone().date()
-    cutoff = current - timedelta(days=keep - 1)
+    _keep, cutoff = cut
     default_dir = reader_upload_dir(db, user_id=user_id)
     stale: dict[str, list[SyncTask]] = {}
     rows = (
@@ -633,6 +692,8 @@ def queue_status(
 
 
 def queue_items(db: Session, user_id: int | None = None) -> list[dict]:
+    if user_id is not None:
+        expire_stale_queue(db, int(user_id))
     host = reader_host(db, user_id=user_id)
     auto_on = _auto_push_on(db, user_id)
     tasks = pending_crosspoint(db, user_id=user_id)
@@ -661,7 +722,7 @@ def recent_items(db: Session, user_id: int | None = None, *, now: datetime | Non
     query = (
         db.query(SyncTask)
         .filter(SyncTask.kind == "crosspoint")
-        .filter(SyncTask.status.in_(("complete", "failed")))
+        .filter(SyncTask.status.in_(("complete", "failed", "expired")))
         .filter(SyncTask.completed_at.isnot(None))
         .filter(SyncTask.completed_at >= cutoff)
     )
@@ -671,6 +732,8 @@ def recent_items(db: Session, user_id: int | None = None, *, now: datetime | Non
     for task in query.order_by(SyncTask.completed_at.desc(), SyncTask.id.desc()).limit(RECENT_LIMIT).all():
         if task.status == "complete":
             state, status_label = "sent", f"Sent {_clock(task.completed_at)}"
+        elif task.status == "expired":
+            state, status_label = "expired", f"Removed from the queue · {(task.error_message or 'too old').strip()}"
         else:
             state, status_label = "failed", f"Failed: {(task.error_message or 'unknown error').strip()}"
         items.append(
@@ -816,6 +879,8 @@ def _flush_locked(
     from app.services.delivery import briefing_day_for_task, mark_briefing_pushed
 
     dest = reader_upload_dir(db, user_id=uid) if uid is not None else reader_upload_dir(db)
+    if uid is not None:
+        expire_stale_queue(db, uid)
     tasks = pending_crosspoint(db, user_id=uid)
     online = reader_reachable(host, timeout=probe_timeout, db=db, user_id=uid)
     remember_probe(host, online, retry_seconds)
@@ -966,6 +1031,7 @@ def auto_push(db: Session, *, now: datetime | None = None) -> list[dict]:
     from app.services import reader_config
 
     when = _as_utc(now or utcnow())
+    expire_all_stale_queues(db, now=when)
     results: list[dict] = []
     for user in _push_users(db):
         uid = int(user.id)

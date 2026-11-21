@@ -81,6 +81,15 @@ async def lifespan(_app: FastAPI):
             run_tidy_once(db)
         except Exception:  # noqa: BLE001
             logging.getLogger("newscast").exception("stored-story tidy-up failed")
+        # One-off: hidden-element extraction fix (ABC score rail); empties the article cache.
+        try:
+            from app.services.text_cleanup import repair_extracts_once
+
+            repaired = repair_extracts_once(db)
+            if repaired:
+                logging.getLogger("newscast").info("removed score rails from %s stored stories", repaired)
+        except Exception:  # noqa: BLE001
+            logging.getLogger("newscast").exception("article extract repair failed")
     finally:
         db.close()
     capture_missing_feeds()

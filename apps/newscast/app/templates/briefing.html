@@ -13,7 +13,7 @@
     {% endif %}
   >
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-    <input type="hidden" name="next" value="{{ '/' if briefing_day == 'today' else ('/?day=' ~ briefing_day) }}" />
+    <input type="hidden" name="next" value="{{ '/briefing' if briefing_day == 'today' else ('/briefing?day=' ~ briefing_day) }}" />
     <button class="btn btn-secondary btn-with-icon" type="submit">
       {{ icon("publish") }}
       <span>Generate</span>
@@ -39,16 +39,19 @@
 <div data-filter-root data-briefing-list>
   <div class="day-filter">
     <div class="seg-control" role="group" aria-label="Day">
-      <a class="seg-btn{% if briefing_day == 'today' %} is-active{% endif %}" href="/" title="Published today (local time)">Today</a>
-      <a class="seg-btn{% if briefing_day == 'yesterday' %} is-active{% endif %}" href="/?day=yesterday" title="Published yesterday (local time)">Yesterday</a>
-      <a class="seg-btn{% if briefing_day == 'all' %} is-active{% endif %}" href="/?day=all" title="Full retention window">All</a>
+      <a class="seg-btn{% if briefing_day == 'today' %} is-active{% endif %}" href="/briefing" title="Published today (local time)">Today</a>
+      <a class="seg-btn{% if briefing_day == 'yesterday' %} is-active{% endif %}" href="/briefing?day=yesterday" title="Published yesterday (local time)">Yesterday</a>
+      <a class="seg-btn{% if briefing_day == 'all' %} is-active{% endif %}" href="/briefing?day=all" title="Full retention window">All</a>
       {% if briefing_day_label %}
-      <a class="seg-btn is-active" href="/?day={{ briefing_day }}" title="Published on this day (local time)">{{ briefing_day_label }}</a>
+      <a class="seg-btn is-active" href="/briefing?day={{ briefing_day }}" title="Published on this day (local time)">{{ briefing_day_label }}</a>
       {% endif %}
     </div>
     <button class="chips-action day-filter-action{% if briefing_day_label %} is-active{% endif %}" type="button" data-open-sheet="days" aria-label="Choose a day" title="Choose a day">
       {{ filter_icon("calendar") }}
     </button>
+    <a class="chips-action day-filter-action day-filter-front" href="/paper?source=briefing{% if briefing_day != 'today' %}&amp;day={{ briefing_day }}{% endif %}" aria-label="Front page for this day" title="Front page for this day">
+      {{ icon("newspaper") }}
+    </a>
   </div>
 
   {% if stories %}

@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% from "_filter_icon.html" import filter_icon %}
+{% from "_icons.html" import icon %}
+{% block title %}Front page · NewsCast{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/paper.css?v={{ app_version }}-{{ asset_rev }}" />{% endblock %}
+
+{% macro byline(story) -%}
+<p class="fp-byline">{{ story.source }}{% if story.time_label %} · <time{% if story.published_at %} datetime="{{ story.published_at.isoformat() }}"{% endif %}>{% if fp_day == 'all' and story.day_label %}{{ story.day_label }} {% endif %}{{ story.time_label }}</time>{% endif %}</p>
+{%- endmacro %}
+
+{% macro headline(story, tag="h3") -%}
+<{{ tag }} class="fp-headline">{% if story.open_url and briefing_article_open_enabled %}<a href="{{ story.open_url }}" target="_blank" rel="noopener">{{ story.title }}</a>{% else %}{{ story.title }}{% endif %}</{{ tag }}>
+{%- endmacro %}
+
+{% macro actions(story) -%}
+{% if story.id %}
+<div class="fp-actions">
+  <form method="post" action="/stories/{{ story.id }}/favourite" class="fav-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <input type="hidden" name="next" value="{{ fp_here }}" />
+    <button class="fav-btn {% if story.favourited %}is-on{% endif %}" type="submit" aria-pressed="{{ 'true' if story.favourited else 'false' }}" aria-label="{{ 'Remove from Saved' if story.favourited else 'Save to Saved' }}" title="{{ 'Remove from Saved' if story.favourited else 'Save to Saved' }}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 14.6 10h6.8l-5.5 4.2 2.1 6.6L12 16.8 6 20.8l2.1-6.6L2.6 10h6.8z"/></svg>
+    </button>
+  </form>
+  <form method="post" action="/stories/{{ story.id }}/longread" class="fav-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <input type="hidden" name="next" value="{{ fp_here }}" />
+    <button class="fav-btn {% if story.longread %}is-on{% endif %}" type="submit" aria-pressed="{{ 'true' if story.longread else 'false' }}" aria-label="{{ 'Already a long-read on Saved' if story.longread else 'Keep the full article as a long-read' }}" title="{{ 'Long-read on Saved' if story.longread else 'Keep the full article as a long-read' }}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-3.4L6 21z"/></svg>
+    </button>
+  </form>
+  {% if story.open_url and briefing_article_open_enabled %}
+  <a class="fav-btn fp-open" href="{{ story.open_url }}" target="_blank" rel="noopener" aria-label="Open article" title="Open article">{{ filter_icon("open") }}</a>
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro story_block(story, summary_lines=0, photo=false) -%}
+<article class="fp-story" data-importance="{{ story.importance }}"{% if story.lang %} lang="{{ story.lang }}"{% endif %}>
+  {% if photo and story.image_url %}<img class="fp-thumb" src="{{ story.image_url }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fp-photo>{% endif %}
+  {{ headline(story) }}
+  {{ byline(story) }}
+  {% if story.summary %}<p class="fp-text{% if summary_lines %} fp-clamp fp-clamp-{{ summary_lines }}{% endif %}">{{ story.standfirst }}{% if story.body %} {{ story.body }}{% endif %}</p>{% endif %}
+  {{ actions(story) }}
+</article>
+{%- endmacro %}
+
+{% macro box(item) -%}
+<section class="fp-box fp-box-{{ item.key }}">
+  <h2 class="fp-box-head">{{ item.label }}</h2>
+  {% set d = item.data %}
+  {% if item.key == 'weather' %}
+  <p class="fp-weather-now"><span class="fp-weather-temp">{{ d.now }}</span> {{ d.conditions }}</p>
+  <p class="fp-box-line">{% if d.high %}High {{ d.high }}{% endif %}{% if d.low %} · low {{ d.low }}{% endif %}{% if d.rain is not none and d.rain != '' %} · rain {{ d.rain }}%{% endif %}</p>
+  {% if d.days %}<ul class="fp-box-list fp-weather-days">{% for day in d.days %}<li><span>{{ day.name }}</span> {{ day.high }}/{{ day.low }} <span class="fp-muted">{{ day.conditions }}</span></li>{% endfor %}</ul>{% endif %}
+  {% if d.place %}<p class="fp-box-foot">{{ d.place }}</p>{% endif %}
+  {% elif item.key == 'events' %}
+  <ul class="fp-box-list">{% for ev in d.events %}<li><span class="fp-box-when">{{ ev.day }} {{ ev.time }}</span> {{ ev.title }}{% if ev.location %} <span class="fp-muted">· {{ ev.location }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% elif item.key == 'sport' %}
+  <ul class="fp-box-list">{% for g in d.games %}<li><span class="fp-box-when">{% if g.on_now %}On now{% else %}{{ g.when }}{% endif %}</span> {{ g.title or g.team }}{% if g.channels %} <span class="fp-muted">· {{ g.channels }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% elif item.key == 'reminders' %}
+  <ul class="fp-box-list">{% for r in d.reminders %}<li>{% if r.overdue %}<span class="fp-box-when">{{ r.label or 'Overdue' }}</span> {% endif %}{{ r.text }}</li>{% endfor %}</ul>
+  {% elif item.key == 'prices' %}
+  <ul class="fp-box-list">{% for p in d.deals %}<li>{{ p.product }} <span class="fp-box-when">{{ p.price }}</span>{% if p.shop %} <span class="fp-muted">· {{ p.shop }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{%- endmacro %}
+
+{% block content %}
+{% set L = fp_layout %}
+<div class="fp" data-front-page data-fp-title="{{ fp_title }}" data-fp-date="{{ fp_dateline_date }}">
+  <header class="fp-masthead">
+    <p class="fp-name">{{ fp_title }}</p>
+    <h1 class="visually-hidden">Front page</h1>
+    <p class="fp-dateline">
+      <span class="fp-date">{{ fp_dateline_date }}</span>
+      <span class="fp-count">{{ L.count }} stor{{ 'y' if L.count == 1 else 'ies' }}</span>
+      {% if fp_source == 'paper' and fp_paper.published %}
+      <span class="fp-sent">{% if fp_paper.sent %}Sent to the reader {% if fp_paper.sent_other_day %}{{ fp_paper.sent_date }} {% endif %}{{ fp_paper.sent }}{% else %}Published {{ fp_paper.published }}, not on the reader yet{% endif %}</span>
+      {% endif %}
+      {% if fp_weather %}<span class="fp-ear" title="{{ fp_weather.label }}">{{ fp_weather.data.ear }}</span>{% endif %}
+    </p>
+  </header>
+
+  <div class="fp-tools">
+    <div class="seg-control fp-switch" role="group" aria-label="Stories from">
+      {% for item in fp_switch %}
+      <a class="seg-btn{% if item.active %} is-active{% endif %}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+      {% endfor %}
+    </div>
+    {% if fp_source == 'paper' %}
+      {% if fp_back_issues|length > 1 %}
+      <label class="fp-issue-pick">
+        <span class="visually-hidden">Issue</span>
+        <select data-fp-issue>
+          {% for issue in fp_back_issues %}
+          <option value="/paper?source=paper{% if issue.key != 'today' %}&day={{ issue.key }}{% endif %}"{% if issue.active %} selected{% endif %}>{{ issue.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
+    {% else %}
+    <div class="seg-control fp-days" role="group" aria-label="Day">
+      <a class="seg-btn{% if fp_day == 'today' %} is-active{% endif %}" href="/paper?source={{ fp_source }}">Today</a>
+      <a class="seg-btn{% if fp_day == 'yesterday' %} is-active{% endif %}" href="/paper?source={{ fp_source }}&day=yesterday">Yesterday</a>
+      <a class="seg-btn{% if fp_day == 'all' %} is-active{% endif %}" href="/paper?source={{ fp_source }}&day=all">All</a>
+      {% if fp_day_label %}<a class="seg-btn is-active" href="/paper?source={{ fp_source }}&day={{ fp_day }}">{{ fp_day_label }}</a>{% endif %}
+    </div>
+    {% endif %}
+    <div class="fp-tool-buttons">
+      <a class="chips-action" href="{{ fp_briefing_href }}" aria-label="Briefing for this day" title="Briefing for this day">{{ icon("stories") }}</a>
+      <button class="chips-action" type="button" data-open-sheet="print" aria-label="Print" title="Print">{{ icon("print") }}</button>
+      <a class="chips-action" href="{{ fp_settings_href }}" aria-label="Front page settings" title="Front page settings">{{ filter_icon("sliders") }}</a>
+    </div>
+  </div>
+
+  {% for note in fp_notes %}<p class="fp-note">{{ note }}</p>{% endfor %}
+
+  {% if fp_source == 'paper' and fp_paper.before_front_pages %}
+  <div class="empty card fp-empty">
+    <h2>This issue was published before front pages were saved</h2>
+    <p>Its stories weren’t kept with it. <a class="text-link" href="{{ fp_briefing_href }}">Open the Briefing for that day</a> instead.</p>
+  </div>
+  {% elif fp_source == 'paper' and fp_paper.missing %}
+  <div class="empty card fp-empty">
+    <h2>No paper for this day</h2>
+    <p>Papers are published at {{ fp_publish_at or 'the publish time' }} from the Briefing. Try <a class="text-link" href="/paper?source=briefing">Briefing</a> or <a class="text-link" href="/paper?source=live">Live</a> for today’s stories.</p>
+  </div>
+  {% elif L.empty %}
+  <div class="empty card fp-empty">
+    <h2>{% if fp_day == 'yesterday' %}Nothing from yesterday{% elif fp_day == 'all' %}Nothing in retention{% elif fp_day_label %}Nothing from {{ fp_day_label }}{% else %}Nothing on the front page yet{% endif %}</h2>
+    <p>{% if fp_source == 'briefing' %}The Briefing has no stories for this day. Try Live for everything that came in.{% else %}Tap Refresh to pull your enabled feeds.{% endif %}</p>
+  </div>
+  {% endif %}
+  {% if L.empty and fp_boxes %}
+  <div class="fp-boxes-solo">
+    {% for item in fp_boxes %}{{ box(item) }}{% endfor %}
+  </div>
+  {% endif %}
+  {% if not L.empty and not (fp_source == 'paper' and (fp_paper.before_front_pages or fp_paper.missing)) %}
+  <div class="fp-top">
+    <article class="fp-lead fp-story{% if L.lead.image_url %} has-photo{% endif %}" data-importance="{{ L.lead.importance }}"{% if L.lead.lang %} lang="{{ L.lead.lang }}"{% endif %}>
+      {{ headline(L.lead, "h2") }}
+      {% if L.lead.standfirst %}<p class="fp-standfirst">{{ L.lead.standfirst }}</p>{% endif %}
+      {{ byline(L.lead) }}
+      {% if L.lead.image_url %}
+      <figure class="fp-photo" data-fp-photo-wrap><img src="{{ L.lead.image_url }}" alt="" referrerpolicy="no-referrer" data-fp-photo></figure>
+      {% endif %}
+      {% if L.lead.body %}<div class="fp-lead-body"><p class="fp-text">{{ L.lead.body }}</p></div>{% endif %}
+      {{ actions(L.lead) }}
+    </article>
+    <aside class="fp-rail" aria-label="More top stories">
+      {% for story in L.rail %}{{ story_block(story, summary_lines=3) }}{% endfor %}
+      {% for item in fp_boxes %}{{ box(item) }}{% endfor %}
+    </aside>
+    {% if L.band %}
+    <div class="fp-band">
+      {# Thumbnails only when every band story has one, so the band still lines up. #}
+      {% set band_photos = (L.band | selectattr("image_url") | list | length) == (L.band | length) %}
+      {% for story in L.band %}{{ story_block(story, summary_lines=4, photo=band_photos) }}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+
+  {% for section in L.sections %}
+  <section class="fp-section">
+    <h2 class="fp-section-head">{{ section.label }}</h2>
+    <div class="fp-section-body{% if section.briefs %} has-briefs{% endif %}">
+      {% if section.stories %}
+      <div class="fp-columns" data-count="{{ section.stories|length if section.stories|length < 3 else 'many' }}">
+        {% for story in section.stories %}{{ story_block(story) }}{% endfor %}
+      </div>
+      {% endif %}
+      {% if section.briefs %}
+      <div class="fp-briefs">
+        <h3 class="fp-briefs-head">In brief</h3>
+        <ul>
+          {% for story in section.briefs %}
+          <li{% if story.lang %} lang="{{ story.lang }}"{% endif %}>{% if story.open_url and briefing_article_open_enabled %}<a href="{{ story.open_url }}" target="_blank" rel="noopener">{{ story.title }}</a>{% else %}{{ story.title }}{% endif %} <span class="fp-muted">{{ story.source }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+  {% endif %}
+  <p class="fp-print-foot" aria-hidden="true">{{ fp_title }} · {{ fp_dateline_date }}</p>
+</div>
+
+<div class="sheet" hidden data-sheet="print">
+  <div class="sheet-card card">
+    <h2>Print the front page</h2>
+    <p class="hint">A4 sets three columns, A3 five, closer to a broadsheet. Black on white whatever the theme.</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" type="button" data-fp-print="A4">A4</button>
+      <button class="btn btn-secondary" type="button" data-fp-print="A3">A3</button>
+      <button class="btn btn-ghost" type="button" data-close-sheet>Cancel</button>
+    </div>
+  </div>
+</div>
+<script src="/static/js/paper.js?v={{ app_version }}-{{ asset_rev }}" defer></script>
+{% endblock %}

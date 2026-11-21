@@ -451,12 +451,14 @@ def paper_day_for(value: str | None = "today", now: datetime | None = None) -> d
 
 
 def briefing_path(day: str | None = "today") -> str:
+    """The Briefing for a day filter. ``/briefing`` rather than ``/``: with Start on set to
+    Front page, a bare ``/`` opens the front page, so links back to the Briefing never bounce."""
     key = normalize_briefing_day(day)
     if key == "today":
-        return "/"
+        return "/briefing"
     if key in BRIEFING_DAYS or ISO_DAY_RE.fullmatch(key):
-        return f"/?day={key}"
-    return "/"
+        return f"/briefing?day={key}"
+    return "/briefing"
 
 
 def canonical_briefing_day(value: str | None, now: datetime | None = None) -> str:
@@ -1157,11 +1159,12 @@ def prune_old_briefings(keep: int = KEEP_DATED_BRIEFINGS, user_id: int | None = 
         path.unlink(missing_ok=True)
         path.with_suffix(".txt").unlink(missing_ok=True)
         removed += 1
-    for path in root.glob("news-*.txt"):
-        day = day_from_briefing_path(path.stem)
-        if day is None or day in keep_days:
-            continue
-        path.unlink(missing_ok=True)
+    for pattern in ("news-*.txt", "news-*.json"):
+        for path in root.glob(pattern):
+            day = day_from_briefing_path(path.stem)
+            if day is None or day in keep_days:
+                continue
+            path.unlink(missing_ok=True)
     return removed
 
 
@@ -1261,6 +1264,7 @@ def publish_daily_briefing(
         payload["date_label"] = format_paper_date(day, reader_date_format(db))
         payload["paper_title"] = paper_display_title(db, day)
         write_briefing_files(payload, stem=dated_stem(day), user_id=uid, db=db)
+        write_paper_json(payload, day, user_id=uid, paper_id=edition, published_at=when)
         write_category_briefing_files(db, payload, day, user_id=uid)
     prune_old_briefings(user_id=uid)
     if created:
@@ -1439,6 +1443,8 @@ def stories_payload(
 ) -> dict:
     generated = datetime.now(timezone.utc).replace(microsecond=0)
     title = briefing_title(instance_name)
+    from app.services.importance import effective_importance
+
     feed_map = feeds or {}
     names = labels or {}
     items = []
@@ -1468,6 +1474,8 @@ def stories_payload(
                 "category_label": category_label,
                 "saved": saved,
                 "image_url": getattr(story, "image_url", None) or "",
+                "importance": effective_importance(story, category=category),
+                "content_lang": getattr(story, "content_lang", None) or "",
             }
         )
     return {
@@ -1554,6 +1562,70 @@ def write_briefing_files(
     txt_path.write_text(render_txt(payload, layout=opts), encoding="utf-8")
     write_epub(payload, epub_path, layout=opts)
     return {"txt": txt_path, "epub": epub_path}
+
+
+PAPER_JSON_FIELDS = (
+    "id",
+    "title",
+    "summary",
+    "source",
+    "url",
+    "category",
+    "category_label",
+    "importance",
+    "image_url",
+    "published_at",
+    "content_lang",
+    "saved",
+)
+
+
+def write_paper_json(
+    payload: dict,
+    day: date,
+    *,
+    user_id: int | None = None,
+    paper_id: str = "",
+    published_at: datetime | None = None,
+) -> Path:
+    """The published paper's story list, for the front page's Paper source (F25).
+
+    Written beside the dated EPUB/txt so a back issue reads the same after its stories
+    expire; pruned and backed up with them. Category papers don't get one.
+    """
+    import json
+
+    when = published_at or datetime.now()
+    if when.tzinfo is None:
+        when = when.astimezone()
+    data = {
+        "paper_id": paper_id,
+        "paper_date": day.isoformat(),
+        "paper_title": payload.get("paper_title") or "",
+        "date_label": payload.get("date_label") or "",
+        "published_at": when.replace(microsecond=0).isoformat(),
+        "stories": [{key: story.get(key) for key in PAPER_JSON_FIELDS} for story in payload.get("stories") or []],
+    }
+    path = dated_briefing_path(day, "json", user_id=user_id)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(path)
+    return path
+
+
+def read_paper_json(day: date, *, user_id: int | None = None) -> dict | None:
+    """The stored story list for a published paper, or None (not published, or published
+    before front pages were saved)."""
+    import json
+
+    path = dated_briefing_path(day, "json", user_id=user_id)
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def publication_include_saved(db: Session, user_id: int | None = None) -> bool:

@@ -102,6 +102,7 @@ def test_settings_section_panels_publication_and_device():
         "network",
         "interface",
         "view",
+        "frontpage",
     ]
 
     platform_admin = settings_section_panels_for("device", is_admin=True, platform_managed=True)
@@ -109,10 +110,11 @@ def test_settings_section_panels_publication_and_device():
         "network",
         "interface",
         "view",
+        "frontpage",
     ]
 
     user_device = settings_section_panels_for("device", is_admin=False, platform_managed=False)
-    assert [panel_id for panel_id, _label, _cards in user_device] == ["interface", "view"]
+    assert [panel_id for panel_id, _label, _cards in user_device] == ["interface", "view", "frontpage"]
 
     assert settings_section_panels_for("filters") == ()
     assert normalize_settings_panel("publication", None) is None

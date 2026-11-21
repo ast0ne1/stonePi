@@ -230,6 +230,38 @@
       </label>
       <p class="hint">On Briefing, shown under the expanded summary. Also used on Saved and Search. Default “{{ article_link_label_default }}”.</p>
     </div>
+    <div class="card stack" data-settings-panel-card="frontpage">
+      <h2 class="section-heading">{{ filter_icon("publication") }} Front page</h2>
+      <input type="hidden" name="front_page_form" value="1" />
+      <label>
+        NewsCast opens on
+        <select name="front_start">
+          {% for value, label in front_start_choices %}
+          <option value="{{ value }}" {% if front_start == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <p class="hint">What the NewsCast logo, the app switcher and the Dashboard tile open for you. The Briefing is always in the menu, and the newspaper button beside search opens the front page.</p>
+      <fieldset class="front-boxes" data-front-boxes>
+        <legend>Side boxes</legend>
+        <p class="hint">Shown beside the stories when the app is yours and has something to show. They always show today’s data, also on a back issue.{% if not front_boxes_available %} They need StonePi sign-in, so they don’t show on this copy.{% endif %}</p>
+        <input type="hidden" name="front_boxes_order" value="{{ front_boxes|map(attribute='key')|join(',') }}" data-front-boxes-order />
+        <ol class="front-box-list">
+          {% for box in front_boxes %}
+          <li class="front-box-row" data-front-box="{{ box.key }}">
+            <label class="check">
+              <input type="checkbox" name="front_box" value="{{ box.key }}" {% if box.on %}checked{% endif %} />
+              <span>{{ box.label }} <span class="front-box-app">· {{ box.app }}</span></span>
+            </label>
+            <span class="front-box-move">
+              <button class="icon-btn icon-btn-quiet" type="button" data-front-box-move="-1" aria-label="Move {{ box.label }} up" title="Move up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+              <button class="icon-btn icon-btn-quiet" type="button" data-front-box-move="1" aria-label="Move {{ box.label }} down" title="Move down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            </span>
+          </li>
+          {% endfor %}
+        </ol>
+      </fieldset>
+    </div>
     <button class="btn btn-primary btn-with-icon settings-save" type="submit">{{ icon("check") }} {{ t("Save settings") }}</button>
   </div>
 
@@ -655,6 +687,7 @@
           </select>
         </label>
         <p class="hint">On each push, NewsCast deletes older papers it sent to your folder. Send files and anything else on the reader are never touched, and today’s and yesterday’s papers always stay. Re-sending an unchanged paper is skipped; a changed one replaces the copy on the reader.</p>
+        <p class="hint">The same limit applies to the queue: papers older than this that never reached the reader are dropped from it, so an asleep reader doesn’t come back to a long list. Queued Send files stay.</p>
       </div>
       <p class="hint">{{ delivery.hint }}</p>
     </div>
