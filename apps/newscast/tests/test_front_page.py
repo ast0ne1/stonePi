@@ -430,3 +430,40 @@ def test_settings_save_front_page(world):
     boxes = front_boxes.box_settings(db, a)
     assert [b["key"] for b in boxes][:2] == ["sport", "weather"]
     assert {b["key"] for b in boxes if b["on"]} == {"sport", "weather"}
+
+
+def test_print_sheet_and_css_allow_more_than_one_page(world):
+    # Screen shell uses overflow:hidden + 100dvh; print must clear both or only page 1 prints.
+    page = world["alice"].get("/paper?source=live")
+    assert page.status_code == 200
+    assert 'data-fp-print="A4"' in page.text and 'data-fp-print="A3"' in page.text
+    assert 'src="/static/js/paper.js' in page.text
+    css = (Path(__file__).resolve().parents[1] / "app" / "static" / "css" / "paper.css").read_text(encoding="utf-8")
+    print_block = css.split("@media print", 1)[1]
+    assert "height: auto !important" in print_block
+    assert "overflow: visible !important" in print_block
+    assert "max-height: none !important" in print_block
+
+
+def test_lead_photo_floats_right_so_copy_wraps(world):
+    db, a = world["db"], world["alice_id"]
+    db.add(
+        _story(
+            a, 1, importance=5, title="Lead with photo",
+            summary="Standfirst sentence. Body keeps going after that.",
+            image_url="https://example.com/lead.jpg",
+        )
+    )
+    db.commit()
+    page = world["alice"].get("/paper?source=live")
+    assert page.status_code == 200
+    html = page.text
+    photo_at = html.find('class="fp-photo"')
+    stand_at = html.find('class="fp-standfirst"')
+    assert photo_at != -1 and stand_at != -1 and photo_at < stand_at
+    css = (Path(__file__).resolve().parents[1] / "app" / "static" / "css" / "paper.css").read_text(encoding="utf-8")
+    assert "float: right" in css
+    assert 'grid-template-areas: "head head" "photo stand"' not in css
+    # Body clears under the photo, then two columns across the full width (incl. under the photo).
+    lead = css.split(".fp-lead.has-photo > .fp-lead-body", 1)[1].split("}", 1)[0]
+    assert "clear: both" in lead and "column-count: 2" in lead

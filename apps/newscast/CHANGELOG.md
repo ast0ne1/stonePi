@@ -12,6 +12,8 @@
 - The Briefing has a newspaper button beside its day picker that opens the front page for the same day.
 
 ### Fixed
+- **Lead story: photo top-right, copy under it in columns.** Standfirst sits left of the photo; the body clears beneath and runs in two columns across the full lead width (so the second column is under the photo, not a tall strip beside it).
+- **Front page print runs to as many pages as the stories need.** The screen layout keeps the page in one viewport so the column can scroll; that same clip was still on when printing, so A4 and A3 only ever showed the first page. Print now lets the paper grow past the screen height and use the full page width.
 - **ABC stories no longer open with a wall of cricket scores** (backlog B18). ABC News pages carry a score rail of around 200 fixtures inside the article area, each with a hidden screen-reader sentence ("Mon, 21 Sept, 11:00 pm, Final score, QUE 358, NSW 6/359"), and the text extractor read them as the story's first paragraphs, in Standard and Strict mode alike. Before extracting, NewsCast now drops anything a page marks as hidden when printed (`hidePrint`, `no-print`, `d-print-none`, …) or for screen readers only (`sr-only`, `visually-hidden`, …). That also removes ABC's newsletter promo and BBC's related-links and "Published 18 hours ago" lines; other sources checked came out the same. On first start NewsCast empties its article cache (cached excerpts never expire) and takes the score rail out of stories already stored.
 
 ### Changed

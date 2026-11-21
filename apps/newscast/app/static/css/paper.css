@@ -300,21 +300,27 @@
     border-left: 1px solid var(--fp-rule);
     padding-left: var(--fp-gap);
   }
-  /* Photo beside the standfirst and text, so lead, rail and band sit above the fold at 1536×864. */
-  .fp-lead.has-photo {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr auto;
-    grid-template-areas: "head head" "photo stand" "photo byline" "photo body" "actions actions";
-    column-gap: var(--fp-gap);
-    align-items: start;
+  /* Photo top-right beside the standfirst/byline; body clears under it and runs in
+     two columns across the full lead width (so the second column sits under the photo,
+     not as a fake third column beside a floated body). */
+  .fp-lead.has-photo > .fp-photo {
+    float: right;
+    width: min(42%, 20rem);
+    margin: 0 0 12px var(--fp-gap);
+    aspect-ratio: 4 / 3;
   }
-  .fp-lead.has-photo > .fp-headline { grid-area: head; }
-  .fp-lead.has-photo > .fp-standfirst { grid-area: stand; }
-  .fp-lead.has-photo > .fp-byline { grid-area: byline; }
-  .fp-lead.has-photo > .fp-photo { grid-area: photo; margin: 0; aspect-ratio: 4 / 3; }
-  .fp-lead.has-photo > .fp-lead-body { grid-area: body; column-count: 1; }
-  .fp-lead.has-photo > .fp-actions { grid-area: actions; }
+  .fp-lead.has-photo > .fp-lead-body {
+    clear: both;
+    column-count: 2;
+    column-gap: var(--fp-gap);
+    column-rule: 1px solid var(--fp-rule);
+  }
+  .fp-lead.has-photo > .fp-actions { clear: both; }
+  .fp-lead.has-photo::after {
+    content: "";
+    display: table;
+    clear: both;
+  }
   .fp-rail > :nth-child(2) { border-top: 1px solid var(--fp-rule); padding-top: 12px; }
   .fp-rail > .fp-box { border-top: 0; }
   .fp-columns { column-count: 3; }
@@ -343,22 +349,47 @@
 
 /* ── Print: A4 and A3 (paper.js sets html.fp-print-a4 / -a3 and the @page size) ─ */
 @media print {
+  /* The screen shell pins html/body/.app to one viewport with overflow:hidden so the
+     main column can scroll. That clips print to a single page unless we unlock the chain. */
   :root, html, body, .app, .main {
     background: #fff !important;
     color: #000 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
+  html, body { min-height: 0 !important; }
   .fp { --fp-rule: #888; --fp-rule-strong: #000; --fp-gap: 5mm; color: #000; max-width: none; }
   .fp * { color: #000 !important; background: transparent !important; }
   .fp .fp-muted, .fp .fp-byline, .fp .fp-dateline { color: #444 !important; }
   .topbar, .nav, .activity-banner, .banner, .fp-tools, .fp-actions, .toast, .sheet, .fp-note { display: none !important; }
   .app { display: block !important; }
-  .main { padding: 0 !important; margin: 0 !important; overflow: visible !important; }
+  .main {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+  }
   .fp-headline a, .fp-briefs a { text-decoration: none !important; }
   a[href]::after { content: none !important; }
   .fp-dateline { justify-content: space-between; }
   .fp-story, .fp-box, .fp-briefs li { break-inside: avoid; }
   .fp-section-head, .fp-box-head, .fp-briefs-head { break-after: avoid; }
   .fp-photo { aspect-ratio: 16 / 8; }
+  /* Photo top-right; body clears under it then fills two (A4) / three (A3) columns. */
+  .fp-lead.has-photo > .fp-photo {
+    float: right !important;
+    width: 38% !important;
+    margin: 0 0 4mm var(--fp-gap) !important;
+  }
+  .fp-lead.has-photo > .fp-lead-body {
+    clear: both !important;
+    column-count: 2 !important;
+    column-rule: 0.5pt solid #888 !important;
+  }
+  html.fp-print-a3 .fp-lead.has-photo > .fp-lead-body { column-count: 3 !important; }
+  .fp-lead.has-photo > .fp-actions { clear: both; }
   .fp-text { font-size: 9.5pt; line-height: 1.38; }
   .fp-headline { font-size: 11pt; }
   .fp-lead .fp-headline { font-size: 24pt; }

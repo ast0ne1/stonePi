@@ -142,11 +142,12 @@
   <div class="fp-top">
     <article class="fp-lead fp-story{% if L.lead.image_url %} has-photo{% endif %}" data-importance="{{ L.lead.importance }}"{% if L.lead.lang %} lang="{{ L.lead.lang }}"{% endif %}>
       {{ headline(L.lead, "h2") }}
-      {% if L.lead.standfirst %}<p class="fp-standfirst">{{ L.lead.standfirst }}</p>{% endif %}
-      {{ byline(L.lead) }}
+      {# Photo before the copy so desktop can float it right and the standfirst/body wrap left-to-right under it. #}
       {% if L.lead.image_url %}
       <figure class="fp-photo" data-fp-photo-wrap><img src="{{ L.lead.image_url }}" alt="" referrerpolicy="no-referrer" data-fp-photo></figure>
       {% endif %}
+      {% if L.lead.standfirst %}<p class="fp-standfirst">{{ L.lead.standfirst }}</p>{% endif %}
+      {{ byline(L.lead) }}
       {% if L.lead.body %}<div class="fp-lead-body"><p class="fp-text">{{ L.lead.body }}</p></div>{% endif %}
       {{ actions(L.lead) }}
     </article>
