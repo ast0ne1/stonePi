@@ -1,5 +1,12 @@
 # Changelog — Ripple
 
+## Unreleased
+
+### Added
+- **`GET /api/display`** for Pixel World / Status: queued post count, faraway city + local time,
+  holiday/call note lines, delivery-failed flag — never photos or captions. Optional `?items=N`
+  adds a safe card/list. Nginx denies the path at the public edge.
+
 ## 0.0.11 — 2026-11-01
 
 ### Fixed

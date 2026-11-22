@@ -145,6 +145,16 @@ def display_posts(limit: int) -> list[dict[str, Any]]:
         return _with_media(conn, rows)
 
 
+def count_display_posts() -> int:
+    """How many live posts are marked for the family display (Pixel World outbox)."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM posts WHERE board_id = ? AND deleted_at IS NULL AND show_on_display = 1",
+            (BOARD_ID,),
+        ).fetchone()
+    return int(row["n"] if row else 0)
+
+
 def get_post(post_id: int) -> dict[str, Any] | None:
     with connect() as conn:
         row = conn.execute(

@@ -694,6 +694,82 @@ def api_places(request: Request, q: str = ""):
         return JSONResponse({"ok": False, "message": "The place search isn't reachable right now."}, status_code=502)
 
 
+def _api_display_payload(*, items: int = 0) -> dict[str, Any]:
+    """Safe Status / Pixel World feed: counts, city, time — never photos or captions."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    queued = db.count_display_posts()
+    faraway: list[dict[str, Any]] = []
+    notes = holidays.lines() + [line for line in [calls.line()] if line]
+    now = datetime.now(timezone.utc)
+    for which, label in (("family", "Family"), ("here", "Home")):
+        place = local.get_place(which)
+        if not place:
+            continue
+        try:
+            local_now = now.astimezone(ZoneInfo(place["tz"]))
+            part = local.part_of_day(local_now.hour)
+            when = f"{local_now:%H:%M} · {part}"
+        except Exception:  # noqa: BLE001
+            when = ""
+        faraway.append({"city": place["name"], "name": place["name"], "time": when, "label": label, "note": ""})
+    if notes and faraway:
+        faraway[0]["note"] = notes[0][:80]
+
+    delivery_failed = False
+    try:
+        displays = notify.display_status(_session_secret())
+        if displays:
+            for row in displays:
+                status = str(row.get("status") or row.get("last_status") or "").lower()
+                if status in {"error", "failed", "fail"} or row.get("ok") is False:
+                    delivery_failed = True
+                    break
+    except Exception:  # noqa: BLE001
+        pass
+
+    detail_parts = []
+    if queued:
+        detail_parts.append(f"{queued} on the board")
+    if faraway:
+        detail_parts.append(faraway[0]["city"])
+    if delivery_failed:
+        detail_parts.append("delivery failed")
+    payload: dict[str, Any] = {
+        "ok": True,
+        "queued": queued,
+        "outbox": queued,
+        "faraway": faraway,
+        "notes": notes[:3],
+        "delivery_failed": delivery_failed,
+        "detail": " · ".join(detail_parts) if detail_parts else "Quiet",
+    }
+    if items > 0:
+        # Display-safe list only: city/time lines, no post bodies.
+        list_items = []
+        for row in faraway[: max(1, min(50, items))]:
+            title = str(row.get("city") or "")
+            sub = str(row.get("time") or "")
+            if title:
+                list_items.append({"id": title, "title": title, "sub": sub, "badge": "", "detail": str(row.get("note") or "")})
+        for note in notes[: max(0, items - len(list_items))]:
+            list_items.append({"id": note[:40], "title": note[:80], "sub": "Note", "badge": "", "detail": ""})
+        payload["card"] = {
+            "headline": faraway[0]["city"] if faraway else "Ripple",
+            "sub": faraway[0].get("time") or (f"{queued} on the board" if queued else "Quiet"),
+        }
+        payload["items"] = list_items
+        payload["refresh_s"] = 300
+    return payload
+
+
+@router.get("/api/display")
+def api_display(items: int = 0):
+    """Loopback Status / Pixel World / Car Thing feed (nginx 404s this at the edge)."""
+    return _api_display_payload(items=items)
+
+
 @router.get("/display", response_class=HTMLResponse)
 def display_page(request: Request, k: str = ""):
     """The family display. Notify's capture brings a one-off key; anyone with Ripple can preview it."""
