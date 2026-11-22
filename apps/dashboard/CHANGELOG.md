@@ -2,7 +2,22 @@
 
 ## Unreleased
 
+### Changed
+- **Settings → View options:** **Show World in the nav** (per browser). Off hides the World item
+  from the bar; `/world` and the Homepage kiosk still work.
+- **World page title:** **StonePi Pixel World** in self-hosted Pixelify Sans (same face as the
+  sprite overview; no Google Fonts CDN).
+- **Settings → Pixel World** links to [gethomepage.dev](https://gethomepage.dev/) for the kiosk
+  iframe without naming a specific machine.
+
 ### Added
+- **Pixel World (F19):** Dashboard **World** (`/world`) — a 4×4 isometric town from the v1.2 sprite
+  sheets (hub + 11 launcher plots + filler park, seam roads, keyed beacons and slot pieces), driven
+  by `GET /world/state.json` (cached ~60 s). Compact list under 640×360. Kiosk via `?display=`
+  token (Homepage iframe); **Settings → Pixel World** for on/off, reduced motion, surfaces and
+  mint/revoke token. Assets under `static/world/`. Slot pieces use numeric frame indices from the
+  brief; Homepage surface off refuses the kiosk token; minted tokens are shown once on Settings
+  (not in the redirect URL) and the kiosk cookie sets `Secure` on HTTPS. Car Thing Idle still later.
 - **Settings → AI → Ollama: Trusted certificate** for an `https://` server with its own CA or a
   self-signed certificate: **Fetch from server** reads the server's published `/cert.pem` (else the
   certificate it presents), checks it verifies the server, and shows its SHA-256 fingerprint to

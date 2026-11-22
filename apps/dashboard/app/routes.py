@@ -1279,6 +1279,7 @@ SETTINGS_TABS = [
     ("vault", "Vault"),
     ("ai", "AI"),
     ("automations", "Automations"),
+    ("world", "Pixel World"),
     ("update", "Updates"),
     ("backup", "Backup"),
     ("about", "About"),
@@ -1289,6 +1290,7 @@ SETTINGS_LEDES = {
     "vault": "Encrypted secrets for apps and platform services.",
     "ai": "AI providers, which models each kind of job uses, and their status. Keys stay in the Vault.",
     "automations": "When→then jobs: USB backup, Display push on Watch or backup.",
+    "world": "The Pixel World town on Dashboard and Homepage: on/off, reduced motion, and the kiosk display token.",
     "update": "GitHub Releases for app packages and the platform pack.",
     "backup": "Local schedule, USB status, restore drill, and snapshot restore.",
     "about": "Name, description, GitHub, and the version running here.",
@@ -1300,13 +1302,14 @@ SETTINGS_HUB_SUBTEXTS = {
     "vault": "Encrypted secrets for apps.",
     "ai": "Providers, model order and status.",
     "automations": "USB backup and display jobs.",
+    "world": "Town on/off, kiosk token for Homepage.",
     "update": "GitHub Releases for packages.",
     "backup": "Local schedule, USB drill, and restore.",
     "about": "Version and project links.",
 }
 SETTINGS_GROUPS = (
     ("you", "You", ("general",)),
-    ("house", "House", ("network", "vault", "ai", "automations")),
+    ("house", "House", ("network", "vault", "ai", "automations", "world")),
     ("system", "System", ("update", "backup", "about")),
 )
 # Multi-card tabs: (panel_id, label, card_ids)
@@ -1661,6 +1664,30 @@ def settings_page(request: Request, tab: str | None = None, panel: str | None = 
 
         extra["automation_rules"] = automations.RULE_CATALOG
         extra["automation_state"] = automations.load_state()
+    elif settings_tab == "world":
+        from app import world as world_mod
+
+        cfg = world_mod.settings_public()
+        origin = (env.public_origin or "").rstrip("/") or str(request.base_url).rstrip("/")
+        # Prefer the request host so the Homepage snippet matches how the browser reaches us.
+        host = _request_host(request).split(",")[0].strip()
+        if host and "127.0.0.1" not in host and "localhost" not in host:
+            scheme = "https" if request_is_https(request) else "http"
+            origin = f"{scheme}://{host.split(':')[0]}" if ":" not in host else f"{scheme}://{host}"
+            # Keep port if present in Host.
+            if ":" in host:
+                origin = f"{scheme}://{host}"
+        kiosk_path = "/world?display=YOUR_TOKEN"
+        extra["world"] = {
+            **cfg,
+            "kiosk_url_template": f"{origin}{kiosk_path}",
+            "homepage_snippet": (
+                f'<iframe src="{origin}/world?display=YOUR_TOKEN" '
+                f'style="width:100%;height:100%;border:0;background:#16191B" '
+                f'title="StonePi Pixel World" allow="fullscreen"></iframe>'
+            ),
+            "fresh_token": world_mod.take_mint_flash(),
+        }
     elif settings_tab == "update":
         extra.update(
             {
@@ -2313,6 +2340,177 @@ def settings_automations_save(request: Request, form: FormData = Depends(_form_b
         enabled[rule["id"]] = form.get(f"rule_{rule['id']}") == "1"
     automations.save_state({"enabled": enabled})
     return RedirectResponse("/settings?tab=automations&msg=Automations+saved", status_code=303)
+
+
+@router.post("/settings/world")
+def settings_world_save(request: Request, form: FormData = Depends(_form_body)):
+    """Pixel World on/off, reduced motion, Homepage surface, mint/revoke kiosk token."""
+    from app import world as world_mod
+
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return RedirectResponse("/settings?tab=world&err=Form+expired", status_code=303)
+    action = str(form.get("action") or "save").strip().lower()
+    if action == "mint":
+        apps = list(world_mod.viewer_allowed_apps(user) or [])
+        world_mod.mint_token(
+            user_id=str(user.user_id),
+            username=str(user.username or user.display_name or ""),
+            apps=apps,
+        )
+        # Plaintext is stashed for one Settings render — never in the redirect URL.
+        return RedirectResponse("/settings?tab=world&msg=Token+minted", status_code=303)
+    if action == "revoke":
+        world_mod.revoke_token()
+        return RedirectResponse("/settings?tab=world&msg=Token+revoked", status_code=303)
+    # Car Thing Idle is not wired yet — preserve the stored flag; only Homepage is editable.
+    prev = world_mod.load_settings()
+    prev_surfaces = prev.get("surfaces") if isinstance(prev.get("surfaces"), dict) else {}
+    world_mod.save_settings(
+        {
+            "enabled": form.get("enabled") == "1",
+            "reduced_motion": form.get("reduced_motion") == "1",
+            "surfaces": {
+                "homepage": form.get("surface_homepage") == "1",
+                "carthing": bool(prev_surfaces.get("carthing")),
+            },
+        }
+    )
+    return RedirectResponse("/settings?tab=world&msg=Pixel+World+saved", status_code=303)
+
+
+WORLD_REFRESH_PATH = "/api/internal/world/refresh"
+
+
+@router.post(WORLD_REFRESH_PATH)
+async def internal_world_refresh(request: Request):
+    """Signed nudge (e.g. Notify after a push) so Pixel World reactions aren't a minute late."""
+    from stonepi_auth.internal import verify_internal_v2
+
+    from app import world as world_mod
+
+    raw = await request.body()
+    if not verify_internal_v2(
+        services.session_secret(), "POST", WORLD_REFRESH_PATH, request.headers, raw
+    ):
+        return JSONResponse({"ok": False, "message": "Not allowed."}, status_code=403)
+    world_mod.request_refresh()
+    world_mod.refresh_cache(force=True)
+    return {"ok": True}
+
+
+def _world_token_from_request(request: Request) -> str:
+    from app.world import TOKEN_COOKIE
+
+    return (request.query_params.get("display") or request.cookies.get(TOKEN_COOKIE) or "").strip()
+
+
+def _world_viewer(request: Request):
+    """Session user, or kiosk owner from display token. Returns (user|None, kiosk: bool, error_response|None)."""
+    from app import world as world_mod
+    from stonepi_auth.session import PlatformUser
+
+    token = _world_token_from_request(request)
+    if token:
+        owner = world_mod.resolve_kiosk_token(token)
+        if owner is None:
+            return None, True, JSONResponse({"ok": False, "error": "Invalid display token."}, status_code=403)
+        allowed = world_mod.kiosk_allowed_apps(str(owner.get("user_id") or ""))
+        user = PlatformUser(
+            user_id=str(owner.get("user_id") or "kiosk"),
+            username=str(owner.get("username") or "kiosk"),
+            display_name=str(owner.get("username") or "Kiosk"),
+            is_admin=False,
+            apps=sorted(allowed | {"dashboard"}),
+            session_id="world-kiosk",
+        )
+        return user, True, None
+    user, redirected = _user_or_login(request, require_dashboard=False)
+    if redirected:
+        return None, False, redirected
+    return user, False, None
+
+
+def _world_kiosk_blocked(settings: dict) -> bool:
+    """True when a display-token request should be refused (Homepage surface off)."""
+    from app import world as world_mod
+
+    return not world_mod.kiosk_surface_allowed(settings)
+
+
+@router.get("/world", response_class=HTMLResponse)
+def world_page(request: Request):
+    """Pixel World town (F19). Signed-in, or kiosk via ?display= token."""
+    from app import world as world_mod
+    from app.world import TOKEN_COOKIE
+
+    user, kiosk, err = _world_viewer(request)
+    if err is not None:
+        if kiosk and isinstance(err, JSONResponse):
+            return HTMLResponse("This display token isn't valid.", status_code=403)
+        return err
+    settings = world_mod.load_settings()
+    if kiosk and _world_kiosk_blocked(settings):
+        return HTMLResponse(
+            "Pixel World isn't enabled for Homepage. An admin can turn it on under Settings → Pixel World.",
+            status_code=403,
+        )
+    pub = world_mod.settings_public(settings)
+    extra = {
+        "active": "world",
+        "kiosk": kiosk,
+        "world_enabled": bool(pub.get("enabled")),
+        "reduced_motion": bool(pub.get("reduced_motion")),
+    }
+    if kiosk:
+        # No header/nav — Homepage iframe (Car Thing Idle comes later).
+        ctx = {
+            "request": request,
+            "asset_rev": __asset_rev__,
+            **extra,
+        }
+        response = templates.TemplateResponse(request, "world_kiosk.html", ctx)
+    else:
+        response = _html(request, "world.html", user, extra)
+    token = _world_token_from_request(request)
+    if kiosk and token:
+        response.set_cookie(
+            TOKEN_COOKIE,
+            token,
+            httponly=True,
+            samesite="lax",
+            secure=request_is_https(request),
+            max_age=60 * 60 * 24 * 365,
+        )
+    return response
+
+
+@router.get("/world/state.json")
+def world_state(request: Request):
+    from app import world as world_mod
+    from stonepi_auth import LAUNCHER_APP_IDS as _LAUNCHER
+
+    user, kiosk, err = _world_viewer(request)
+    if err is not None:
+        return err
+    settings = world_mod.load_settings()
+    if kiosk and _world_kiosk_blocked(settings):
+        return JSONResponse(
+            {"ok": False, "error": "Homepage surface is off.", "enabled": False, "plots": []},
+            status_code=403,
+        )
+    if kiosk:
+        allowed = {a for a in (user.apps if user else []) if a in _LAUNCHER}
+    else:
+        allowed = world_mod.viewer_allowed_apps(user)
+    payload = world_mod.build_state_for_viewer(
+        allowed_apps=allowed,
+        is_admin=bool(user and user.is_admin and not kiosk),
+        kiosk=kiosk,
+    )
+    return JSONResponse(payload)
 
 
 @router.api_route("/logout", methods=["GET", "POST"])

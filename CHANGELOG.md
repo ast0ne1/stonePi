@@ -5,6 +5,9 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
 ## Unreleased
 
 ### Added
+- **Pixel World (F19):** Dashboard `/world` paints the v1.2 town sprites (shared + plots + pieces);
+  same `state.json`, kiosk token and Settings tab. Homepage surface gates the display token; mint
+  no longer puts the token in the URL. Car Thing Idle style still open.
 - **Car Thing IR remote** (backlog F24): a Flirc USB IR receiver plugged into the Pi, with its
   remote, drives the Car Thing panel and plays, pauses and changes the volume of Spotify and
   StonePi Radio, also while the panel sleeps. Map buttons in Notify → Displays → Car Thing →

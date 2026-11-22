@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}StonePi Pixel World{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/css/world.css?v={{ asset_rev }}" />
+<section class="world-page" data-world-root data-kiosk="0" data-enabled="{{ '1' if world_enabled else '0' }}" data-reduced-motion="{{ '1' if reduced_motion else '0' }}">
+  <header class="world-page-head">
+    <h1>StonePi Pixel World</h1>
+    <p class="lede" data-world-summary>Loading the town…</p>
+  </header>
+  <div class="world-stage" data-world-stage>
+    <canvas data-world-canvas aria-label="Pixel World"></canvas>
+  </div>
+  <p class="world-off" data-world-off {% if world_enabled %}hidden{% endif %}>Pixel World is off. An admin can turn it on under Settings → Pixel World.</p>
+</section>
+<script src="/static/js/world.js?v={{ asset_rev }}" defer></script>
+{% endblock %}

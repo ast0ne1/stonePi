@@ -1,0 +1,100 @@
+{
+  "native": { "wide": [640, 360], "tall": [800, 480] },
+  "origin": { "wide": [320, 84], "tall": [400, 100] },
+  "bg": [16, 14, 30],
+  "strip": { "tall": { "y": 420, "h": 60, "rgb": [22, 25, 27] } },
+  "hubCell": [1, 1],
+  "layout": {
+    "0,0": "pinboard",
+    "1,0": "library",
+    "2,0": "fileserve",
+    "3,0": "radio",
+    "0,1": "studio",
+    "3,1": "sportguide",
+    "0,2": "pricewatch",
+    "3,2": "pricescout",
+    "0,3": "ripple",
+    "1,3": "eventtrakr",
+    "2,3": "newscast",
+    "3,3": "filler-park"
+  },
+  "lamps": [[1, 1], [3, 1], [1, 3], [3, 3], [0, 2], [2, 0], [4, 2], [2, 4]],
+  "stars": [[40, 20], [90, 50], [150, 14], [520, 24], [600, 60], [470, 70], [80, 120], [580, 140], [210, 40], [430, 10]],
+  "accents": {
+    "newscast": ["#6A1830", "#A02444", "#D85C78"],
+    "eventtrakr": ["#485420", "#748A2E", "#B2C454"],
+    "pricescout": ["#1F5E30", "#33904A", "#74C67E"],
+    "pricewatch": ["#7A6418", "#BFA032", "#EED86A"],
+    "pinboard": ["#5A3E24", "#8C6438", "#C49564"],
+    "sportguide": ["#156882", "#22A2C6", "#78DCF2"],
+    "fileserve": ["#1D4A80", "#2E6EB8", "#6EA2E2"],
+    "studio": ["#5A2550", "#8C3D80", "#CB7BBE"],
+    "library": ["#34506A", "#557A98", "#94B4CC"],
+    "ripple": ["#2C3F86", "#4A63C4", "#93A6F2"],
+    "radio": ["#3E2E6E", "#6448A8", "#A890E0"],
+    "hub": ["#16191B", "#ECEAE6", "#F4F1EA"]
+  },
+  "fill": {
+    "hub": {
+      "devices": { "piece": "screen-small", "surf": "U", "holds": 6, "variants": [0, 1, 2] },
+      "jobs": { "piece": "cog", "surf": "U", "holds": 3, "variants": [0, 1, 2, 3] }
+    },
+    "newscast": {
+      "news_wall": { "piece": "headline", "surf": "L2", "holds": 4, "variants": [0, 1] },
+      "briefing": { "piece": "paper", "surf": "F", "holds": 1, "variants": [0, 1] }
+    },
+    "eventtrakr": {
+      "poster_board": { "piece": "poster", "surf": "R2", "holds": 6, "variants": [0] },
+      "calendar": { "piece": "calendar", "surf": "U", "holds": 1, "variants": [0] }
+    },
+    "pricescout": {
+      "offer_board": { "piece": "offer", "surf": "Ucol", "holds": 3, "variants": [0] },
+      "shelf": { "piece": "product", "surf": "R", "holds": 4, "variants": [0, 1, 2] }
+    },
+    "pricewatch": {
+      "screens": { "piece": "monitor", "surf": "Lcol", "holds": 3, "variants": [0] },
+      "alarm": { "piece": "bell", "surf": "U", "holds": 1, "variants": [0, 1] }
+    },
+    "pinboard": {
+      "cork_wall": { "piece": "note", "surf": "R2", "holds": 6, "variants": [0, 1, 2] },
+      "reminders": { "piece": "sticky", "surf": "L", "holds": 3, "variants": [0] }
+    },
+    "sportguide": {
+      "scoreboard": { "piece": "scoreboard", "surf": "U", "holds": 1, "variants": [0] },
+      "fixtures": { "piece": "screen", "surf": "Lcol", "holds": 3, "variants": [0] }
+    },
+    "fileserve": {
+      "racks": { "piece": "rack", "surf": "L", "holds": 3, "variants": [0, 1, 2, 3, 4] },
+      "dock": { "piece": "box", "surf": "F", "holds": 2, "variants": [0] }
+    },
+    "studio": {
+      "workbench": { "piece": "machine", "surf": "F", "holds": 1, "variants": [0, 1] },
+      "projects": { "piece": "project", "surf": "R2", "holds": 4, "variants": [0] }
+    },
+    "library": {
+      "shelves": { "piece": "books", "surf": "L", "holds": 6, "variants": [0, 1, 2] }
+    },
+    "ripple": {
+      "outbox": { "piece": "postcard", "surf": "F", "holds": 3, "variants": [0] },
+      "faraway": { "piece": "window-far", "surf": "U", "holds": 2, "variants": [0, 1, 2, 3] }
+    },
+    "radio": {
+      "on_air": { "piece": "lamp", "surf": "U", "holds": 1, "variants": [0, 1] },
+      "presets": { "piece": "station", "surf": "F", "holds": 4, "variants": [0] }
+    }
+  },
+  "beaconDiv": {
+    "idle": 10,
+    "active": 2,
+    "success": 1,
+    "attention": 3,
+    "error": 5
+  },
+  "beaconTag": {
+    "idle": "beacon-idle",
+    "active": "beacon-active",
+    "success": "beacon-success",
+    "attention": "beacon-attention",
+    "error": "beacon-error"
+  }
+}

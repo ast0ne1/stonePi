@@ -24,6 +24,9 @@ async def lifespan(_app: FastAPI):
     except Exception:
         pass
     collector.start()
+    from app import world
+
+    world.start()
 
     # TRMNL pushes are per Display and owned by Notify.
     def _push_display():
@@ -61,6 +64,7 @@ async def lifespan(_app: FastAPI):
     )
     automations.start_scheduler()
     yield
+    world.stop()
     collector.stop()
 
 

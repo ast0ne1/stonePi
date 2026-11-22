@@ -67,6 +67,7 @@ const VIEW_KEYS = {
   services: "stonepi-view-services",
   "services-route": "stonepi-view-services-route",
   "services-port": "stonepi-view-services-port",
+  "nav-world": "stonepi-view-nav-world",
 };
 const VIEW_ALLOWED = {
   home: ["cards", "list", "icons"],
@@ -76,6 +77,7 @@ const VIEW_ALLOWED = {
   services: ["full", "expandable", "compact"],
   "services-route": ["1", "0"],
   "services-port": ["1", "0"],
+  "nav-world": ["1", "0"],
 };
 const VIEW_DEFAULTS = {
   home: "cards",
@@ -85,6 +87,7 @@ const VIEW_DEFAULTS = {
   services: "full",
   "services-route": "1",
   "services-port": "1",
+  "nav-world": "1",
 };
 const VIEW_DATASET = {
   home: "viewHome",
@@ -94,6 +97,7 @@ const VIEW_DATASET = {
   services: "viewServices",
   "services-route": "viewServicesRoute",
   "services-port": "viewServicesPort",
+  "nav-world": "viewNavWorld",
 };
 
 function readViewPref(set) {

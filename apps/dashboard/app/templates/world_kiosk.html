@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, shrink-to-fit=no" />
+    <meta name="theme-color" content="#16191B" />
+    <title>Pixel World · StonePi</title>
+    <link rel="stylesheet" href="/static/css/world.css?v={{ asset_rev }}" />
+  </head>
+  <body class="world-kiosk" data-world-root data-kiosk="1" data-enabled="{{ '1' if world_enabled else '0' }}" data-reduced-motion="{{ '1' if reduced_motion else '0' }}">
+    <div class="world-stage" data-world-stage>
+      <canvas data-world-canvas aria-label="Pixel World"></canvas>
+    </div>
+    <p class="world-off" data-world-off hidden>Pixel World is off</p>
+    <script src="/static/js/world.js?v={{ asset_rev }}" defer></script>
+  </body>
+</html>

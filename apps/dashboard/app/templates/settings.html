@@ -178,6 +178,11 @@
     <label class="inline view-toggle-row"><input type="checkbox" data-view-set="services-port" value="1" /> Show port</label>
     <p class="muted view-hint">Route and port apply to Full and Expandable.</p>
   </fieldset>
+  <fieldset class="view-fieldset">
+    <legend>Navigation</legend>
+    <label class="inline"><input type="checkbox" data-view-set="nav-world" value="1" /> Show World in the nav</label>
+    <p class="muted view-hint">When off, World stays reachable at <code>/world</code> and via the Homepage kiosk; it just leaves the bar.</p>
+  </fieldset>
   <div class="row-actions">
     <button type="button" class="btn btn-primary btn-with-icon" data-view-save>{{ svg('check') }} Save view options</button>
   </div>
@@ -718,6 +723,79 @@
     {% endfor %}
     <button class="btn btn-primary btn-with-icon" type="submit">{{ svg('check') }} Save automations</button>
   </form>
+</section>
+</div>
+{% endif %}
+
+{% if settings_tab == 'world' and world %}
+<div class="settings-panels">
+<section class="card stack settings-panel-span-2">
+  <h2 class="section-heading">{{ svg("platform") }} Pixel World</h2>
+  <p class="muted">A small town of your apps on <a href="/world">Dashboard → World</a>, drawn from the Pixel World sprites. <a href="https://gethomepage.dev/" target="_blank" rel="noopener noreferrer">Homepage</a> can show it in a kiosk iframe with a display token (no login).</p>
+  <form method="post" action="/settings/world" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <input type="hidden" name="action" value="save" />
+    <label class="inline">
+      <input type="checkbox" name="enabled" value="1" {% if world.enabled %}checked{% endif %} />
+      <span><strong>Show Pixel World</strong><br /><span class="muted">When off, /world and the kiosk page stay quiet.</span></span>
+    </label>
+    <label class="inline">
+      <input type="checkbox" name="reduced_motion" value="1" {% if world.reduced_motion %}checked{% endif %} />
+      <span><strong>Reduced motion</strong><br /><span class="muted">Ambient loops freeze; beacons stay on their first frame.</span></span>
+    </label>
+    <label class="inline">
+      <input type="checkbox" name="surface_homepage" value="1" {% if world.surfaces.homepage %}checked{% endif %} />
+      <span><strong>Homepage</strong><br /><span class="muted">Allow the <a href="https://gethomepage.dev/" target="_blank" rel="noopener noreferrer">Homepage</a> kiosk iframe (<code>?display=</code> token). Off refuses the token even if one is minted.</span></span>
+    </label>
+    <label class="inline">
+      <input type="checkbox" value="1" {% if world.surfaces.carthing %}checked{% endif %} disabled />
+      <span><strong>Car Thing screensaver</strong> <span class="chip chip-quiet">Later</span><br /><span class="muted">Idle style is still to come; this switch does nothing yet.</span></span>
+    </label>
+    <button class="btn btn-primary btn-with-icon" type="submit">{{ svg('check') }} Save</button>
+  </form>
+</section>
+
+<section class="card stack settings-panel-span-2">
+  <h2 class="section-heading">{{ svg("remote") }} Kiosk display token</h2>
+  <p class="muted">Each token belongs to the admin who mints it and shows the apps that person can use (checked on every refresh). Minting replaces any previous token.</p>
+  {% if world.fresh_token %}
+  <p class="banner banner-muted">Copy this token now — it is only shown once.</p>
+  <label>
+    New token
+    <input type="text" readonly value="{{ world.fresh_token }}" onclick="this.select()" autocomplete="off" spellcheck="false" />
+  </label>
+  <label>
+    Kiosk URL
+    <input type="text" readonly value="{{ world.kiosk_url_template | replace('YOUR_TOKEN', world.fresh_token) }}" onclick="this.select()" autocomplete="off" spellcheck="false" />
+  </label>
+  {% elif world.has_token %}
+  <p class="hint">A token is set{% if world.owner_username %} for <strong>{{ world.owner_username }}</strong>{% endif %}{% if world.token_minted_at %} (minted {{ world.token_minted_at }}){% endif %}. The plaintext is not stored — mint again to get a new URL.</p>
+  {% else %}
+  <p class="hint">No token yet. Mint one to unlock the Homepage iframe.</p>
+  {% endif %}
+  <div class="row-actions">
+    <form method="post" action="/settings/world">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input type="hidden" name="action" value="mint" />
+      <button class="btn btn-primary btn-with-icon" type="submit">{{ svg('check') }} {{ 'Mint new token' if world.has_token else 'Mint token' }}</button>
+    </form>
+    {% if world.has_token %}
+    <form method="post" action="/settings/world">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input type="hidden" name="action" value="revoke" />
+      <button class="btn btn-ghost btn-with-icon" type="submit">{{ svg('close') }} Revoke</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card stack settings-panel-span-2">
+  <h2 class="section-heading">{{ svg("about") }} Homepage iframe snippet</h2>
+  <p class="muted">Paste into <a href="https://gethomepage.dev/" target="_blank" rel="noopener noreferrer">Homepage</a>. Replace <code>YOUR_TOKEN</code> with a minted token (use a host the Homepage machine can reach, e.g. your Pi IP).</p>
+  <label>
+    Snippet
+    <textarea rows="4" readonly onclick="this.select()" spellcheck="false">{{ world.homepage_snippet }}</textarea>
+  </label>
 </section>
 </div>
 {% endif %}

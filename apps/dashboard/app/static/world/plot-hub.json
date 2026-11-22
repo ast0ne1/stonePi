@@ -1,0 +1,2458 @@
+{
+ "frames": [
+  {
+   "filename": "plot-hub|ground|0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "plot-hub|base|0",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "plot-hub|ground|1",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|1",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|2",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|2",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ambient-windows|2",
+   "frame": {
+    "x": 512,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|3",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|3",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ambient-windows|3",
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|4",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|4",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ambient-windows|4",
+   "frame": {
+    "x": 1024,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|5",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|5",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ambient-windows|5",
+   "frame": {
+    "x": 0,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|6",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|6",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ambient-windows|6",
+   "frame": {
+    "x": 256,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|7",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|7",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|8",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|8",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ambient-switchboard|8",
+   "frame": {
+    "x": 512,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|9",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|9",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ambient-switchboard|9",
+   "frame": {
+    "x": 768,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|10",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|base|10",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ambient-switchboard|10",
+   "frame": {
+    "x": 1024,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 160
+  },
+  {
+   "filename": "plot-hub|ground|11",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|11",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-antenna|11",
+   "frame": {
+    "x": 0,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|12",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|12",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-antenna|12",
+   "frame": {
+    "x": 256,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|13",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|13",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-antenna|13",
+   "frame": {
+    "x": 512,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|14",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|14",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-antenna|14",
+   "frame": {
+    "x": 768,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|15",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|15",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-antenna|15",
+   "frame": {
+    "x": 1024,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|16",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|16",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-antenna|16",
+   "frame": {
+    "x": 0,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|17",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|17",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-antenna|17",
+   "frame": {
+    "x": 256,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|18",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|18",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|19",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|19",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-door|19",
+   "frame": {
+    "x": 512,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|20",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|20",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-door|20",
+   "frame": {
+    "x": 768,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|21",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|21",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-door|21",
+   "frame": {
+    "x": 1024,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|22",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|22",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-door|22",
+   "frame": {
+    "x": 0,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|23",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|23",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-door|23",
+   "frame": {
+    "x": 0,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|24",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|24",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-door|24",
+   "frame": {
+    "x": 256,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|25",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|25",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-door|25",
+   "frame": {
+    "x": 512,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|26",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|26",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|27",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|27",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-vault|27",
+   "frame": {
+    "x": 768,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|28",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|28",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-vault|28",
+   "frame": {
+    "x": 1024,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|29",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|29",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-vault|29",
+   "frame": {
+    "x": 0,
+    "y": 1120,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|30",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|30",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|31",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|31",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-vault|31",
+   "frame": {
+    "x": 768,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|32",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|32",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-vault|32",
+   "frame": {
+    "x": 1024,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|33",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|33",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|react-vault|33",
+   "frame": {
+    "x": 0,
+    "y": 1120,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|34",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|34",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|35",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|35",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|ground|36",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  },
+  {
+   "filename": "plot-hub|base|36",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.3 (compatible; written by StonePi build script)",
+  "image": "plot-hub.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1280,
+   "h": 1344
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "ambient-windows",
+    "from": 1,
+    "to": 6,
+    "direction": "forward",
+    "color": "#000000ff"
+   },
+   {
+    "name": "ambient-switchboard",
+    "from": 7,
+    "to": 10,
+    "direction": "forward",
+    "color": "#000000ff"
+   },
+   {
+    "name": "react-antenna",
+    "from": 11,
+    "to": 18,
+    "direction": "forward",
+    "repeat": "1",
+    "color": "#000000ff"
+   },
+   {
+    "name": "react-door",
+    "from": 19,
+    "to": 26,
+    "direction": "forward",
+    "repeat": "1",
+    "color": "#000000ff"
+   },
+   {
+    "name": "react-vault",
+    "from": 27,
+    "to": 36,
+    "direction": "forward",
+    "repeat": "1",
+    "color": "#000000ff"
+   }
+  ],
+  "layers": [
+   {
+    "name": "ground",
+    "opacity": 255,
+    "blendMode": "normal"
+   },
+   {
+    "name": "base",
+    "opacity": 255,
+    "blendMode": "normal"
+   },
+   {
+    "name": "ambient-windows",
+    "opacity": 255,
+    "blendMode": "normal"
+   },
+   {
+    "name": "ambient-switchboard",
+    "opacity": 255,
+    "blendMode": "normal"
+   },
+   {
+    "name": "react-antenna",
+    "opacity": 255,
+    "blendMode": "normal"
+   },
+   {
+    "name": "react-door",
+    "opacity": 255,
+    "blendMode": "normal"
+   },
+   {
+    "name": "react-vault",
+    "opacity": 255,
+    "blendMode": "normal"
+   }
+  ],
+  "slices": [
+   {
+    "name": "ambient-windows",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 69,
+       "y": 98,
+       "w": 119,
+       "h": 59
+      }
+     }
+    ]
+   },
+   {
+    "name": "ambient-switchboard",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 69,
+       "y": 125,
+       "w": 19,
+       "h": 17
+      }
+     }
+    ]
+   },
+   {
+    "name": "react-antenna",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 85,
+       "y": -1,
+       "w": 87,
+       "h": 19
+      }
+     }
+    ]
+   },
+   {
+    "name": "react-door",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 121,
+       "y": 151,
+       "w": 14,
+       "h": 20
+      }
+     }
+    ]
+   },
+   {
+    "name": "react-vault",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 174,
+       "y": 151,
+       "w": 9,
+       "h": 9
+      }
+     }
+    ]
+   },
+   {
+    "name": "devices",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 95,
+       "y": 140,
+       "w": 66,
+       "h": 8
+      }
+     }
+    ]
+   },
+   {
+    "name": "jobs",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 115,
+       "y": 122,
+       "w": 26,
+       "h": 8
+      }
+     }
+    ]
+   },
+   {
+    "name": "beacon",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 148,
+       "y": 178,
+       "w": 8,
+       "h": 16
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

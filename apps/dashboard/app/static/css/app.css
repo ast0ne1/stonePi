@@ -480,7 +480,8 @@ html[data-view-health-url="0"] [data-health-url],
 html[data-view-services="compact"] [data-services-meta],
 html[data-view-services="expandable"] [data-expand-card]:not(.is-expanded) [data-services-meta],
 html[data-view-services-route="0"] [data-services-route],
-html[data-view-services-port="0"] [data-services-port] {
+html[data-view-services-port="0"] [data-services-port],
+html[data-view-nav-world="0"] [data-nav-world] {
   display: none !important;
 }
 .service-card {
