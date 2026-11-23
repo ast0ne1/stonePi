@@ -16,7 +16,7 @@ APPS = [
      "capabilities": [{"id": "can_add_custom_sources", "label": "Add custom feeds"}]},
 ]
 PEOPLE = [
-    {"id": "p-admin", "username": "adam", "display_name": "Adam", "enabled": True, "is_admin": True,
+    {"id": "p-admin", "username": "alex", "display_name": "Alex", "enabled": True, "is_admin": True,
      "phone_alerts": True, "apps": ["dashboard", "newscast"], "permissions": {}},
     {"id": "p-jo", "username": "jo", "display_name": "Jo", "enabled": True, "is_admin": False,
      "phone_alerts": False, "apps": ["dashboard"], "permissions": {}},
@@ -33,7 +33,7 @@ def env(monkeypatch):
             return {"users": PEOPLE}
         return {"ok": True}
 
-    admin = PlatformUser(user_id="p-admin", username="adam", display_name="Adam", is_admin=True,
+    admin = PlatformUser(user_id="p-admin", username="alex", display_name="Alex", is_admin=True,
                          apps=["dashboard"], session_id="s")
     monkeypatch.setattr(services, "current_user", lambda cookies: admin)
     monkeypatch.setattr(services, "auth_request", fake_auth)

@@ -27,7 +27,7 @@ def ctx(monkeypatch, tmp_path):
     engine = create_engine("sqlite://", future=True, connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     db = Session(engine)
-    user = User(auth_user_id=OWNER, username="adam", password=passwords.hash_password("test"), role="admin")
+    user = User(auth_user_id=OWNER, username="alex", password=passwords.hash_password("test"), role="admin")
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -46,7 +46,7 @@ def ctx(monkeypatch, tmp_path):
     client.cookies.set(
         COOKIE_NAME,
         encode_session(
-            secret=SECRET, user_id=OWNER, username="adam", display_name="Adam", is_admin=True,
+            secret=SECRET, user_id=OWNER, username="alex", display_name="Alex", is_admin=True,
             apps=["newscast"], session_id="s",
         ),
     )

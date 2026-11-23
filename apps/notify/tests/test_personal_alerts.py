@@ -47,7 +47,7 @@ def fresh(tmp_path, monkeypatch):
 
     monkeypatch.setattr(stonepi_notify, "deliver_ntfy", fake_deliver)
     household = [
-        {"id": ADMIN, "display_name": "Adam", "is_admin": True, "phone_alerts": True, "enabled": True},
+        {"id": ADMIN, "display_name": "Alex", "is_admin": True, "phone_alerts": True, "enabled": True},
         {"id": ALICE, "display_name": "Alice", "is_admin": False, "phone_alerts": True, "enabled": True},
         {"id": BOB, "display_name": "Bob", "is_admin": False, "phone_alerts": False, "enabled": True},
     ]
@@ -77,7 +77,7 @@ def client_for(uid: str | None, *, is_admin: bool = False, username: str = "pers
 
 
 def admin() -> TestClient:
-    return client_for(ADMIN, is_admin=True, username="adam")
+    return client_for(ADMIN, is_admin=True, username="alex")
 
 
 def alice() -> TestClient:
@@ -248,7 +248,7 @@ def test_me_rotate_changes_topic():
 def test_me_only_touches_own_record():
     client = alice()
     client.put("/api/me/subscription", json={"enabled": True}, headers=H)
-    admin_before = stonepi_notify.enable_subscription(ADMIN, username="adam", is_admin=True)
+    admin_before = stonepi_notify.enable_subscription(ADMIN, username="alex", is_admin=True)
     # Body fields naming another user are ignored; the session decides whose record changes.
     client.put("/api/me/subscription", json={"user": ADMIN, "enabled": False}, headers=H)
     assert stonepi_notify.get_subscription(ADMIN) == admin_before
@@ -272,7 +272,7 @@ def test_notify_bell_opens_every_app_panel_like_dashboard_home():
     assert 0 < bell < html.find('aria-label="Account:')  # shared header: bell, then the avatar menu
     assert 'data-sp-app="dashboard"' in html  # the Dashboard's every-app panel, built in-process
     assert "Set up phone alerts" in html and "/me/notifications" in html
-    stonepi_notify.enable_subscription(ADMIN, username="adam", is_admin=True)
+    stonepi_notify.enable_subscription(ADMIN, username="alex", is_admin=True)
     html = admin().get("/history").text
     assert "Set up phone alerts" not in html and "sp-bell has-dot" not in html
 
@@ -304,7 +304,7 @@ def test_notify_bell_hidden_while_household_alerts_off():
 
 
 def test_notify_bell_no_dot_after_turning_alerts_off():
-    stonepi_notify.enable_subscription(ADMIN, username="adam", is_admin=True)
+    stonepi_notify.enable_subscription(ADMIN, username="alex", is_admin=True)
     stonepi_notify.disable_subscription(ADMIN)
     html = admin().get("/history").text
     assert "data-sp-bell" in html and "Set up phone alerts" not in html
@@ -372,7 +372,7 @@ def test_approve_all_except_admin_only():
 
 def test_all_set_shows_summary_and_last_delivery(fresh):
     stonepi_notify.save_prefs({"events": {"pricewatch.price_drop": True}})
-    stonepi_notify.enable_subscription(ADMIN, username="adam", is_admin=True)
+    stonepi_notify.enable_subscription(ADMIN, username="alex", is_admin=True)
     stonepi_notify.append_history(channel="ntfy", ok=True, title="Deal", message="Sent to 2 of 2 recipient(s).",
                                   deliveries=[{"ok": True}, {"ok": True}])
     html = admin().get("/alerts").text
@@ -406,7 +406,7 @@ def test_send_test_prefers_own_phone(fresh):
     stonepi_notify.save_destinations({"ntfy": {"household_topic": "kitchen-abc"}})
     _post(admin(), "/alerts/test")
     assert fresh["sent"][-1]["topic"] == "kitchen-abc"
-    topic = stonepi_notify.enable_subscription(ADMIN, username="adam", is_admin=True)["topic"]
+    topic = stonepi_notify.enable_subscription(ADMIN, username="alex", is_admin=True)["topic"]
     r = _post(admin(), "/alerts/test")
     assert fresh["sent"][-1]["topic"] == topic and "your%20phone" in r.headers["location"]
 

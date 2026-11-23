@@ -89,8 +89,8 @@ def test_set_own_alias(client):
     csrf = page.cookies.get(CSRF_COOKIE) or client.cookies.get(CSRF_COOKIE) or ""
     client.post("/login", data={"username": name, "password": "password123", "csrf_token": csrf, "next": "/"}, follow_redirects=False)
     headers = {"X-StonePi-CSRF": client.cookies.get(CSRF_COOKIE)}
-    body = client.patch("/api/me", json={"display_name": "  Adam  "}, headers=headers).json()
-    assert body["display_name"] == "Adam"
-    assert client.get("/api/me").json()["display_name"] == "Adam"
+    body = client.patch("/api/me", json={"display_name": "  Alex  "}, headers=headers).json()
+    assert body["display_name"] == "Alex"
+    assert client.get("/api/me").json()["display_name"] == "Alex"
     assert client.patch("/api/me", json={"display_name": "x" * 90}, headers=headers).json()["display_name"] == "x" * 40
     client.cookies.clear()

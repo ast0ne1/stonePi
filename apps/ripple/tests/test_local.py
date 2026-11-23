@@ -37,7 +37,7 @@ def _client(monkeypatch, *, is_admin=True) -> TestClient:
     app.include_router(routes.router)
     c = TestClient(app)
     c.cookies.set(CSRF_COOKIE, "csrf")
-    c.cookies.set(COOKIE_NAME, encode_session(secret=SECRET, user_id="u1", username="adam", display_name="Adam",
+    c.cookies.set(COOKIE_NAME, encode_session(secret=SECRET, user_id="u1", username="alex", display_name="Alex",
                                               is_admin=is_admin, apps=["ripple"], session_id="s", permissions={}))
     return c
 

@@ -45,7 +45,7 @@ def client(monkeypatch):
     c.cookies.set(CSRF_COOKIE, "csrf")
     c.cookies.set(
         COOKIE_NAME,
-        encode_session(secret=SECRET, user_id=ADAM, username="adam", display_name="Adam", is_admin=True,
+        encode_session(secret=SECRET, user_id=ADAM, username="alex", display_name="Alex", is_admin=True,
                        apps=["sportguide"], session_id="s", phone_alerts=True),
     )
     return c

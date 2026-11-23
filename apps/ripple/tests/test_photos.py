@@ -413,7 +413,7 @@ def test_removing_the_last_photo_needs_text(monkeypatch):
 
 
 def test_member_cannot_edit_photos_on_someone_elses_post(monkeypatch):
-    _send(_client(monkeypatch, uid=ADAM, name="Adam"), [("a.jpg", _jpeg())], body="Adam's")
+    _send(_client(monkeypatch, uid=ADAM, name="Alex"), [("a.jpg", _jpeg())], body="Alex's")
     post = _only_post()
     r = _send(_client(monkeypatch), [], body="Mine now", url=f"/posts/{post['id']}", ajax=True,
               extra={"remove": [str(post["media"][0]["id"])]})
@@ -448,7 +448,7 @@ def test_settings_photo_limit_is_admin_only(monkeypatch):
     jo = _client(monkeypatch)
     r = jo.post("/settings/photos", data={"max_photos": "6", "csrf_token": "csrf"}, follow_redirects=False)
     assert "err=" in r.headers["location"] and photos.max_per_post() == photos.DEFAULT_MAX_PER_POST
-    admin = _client(monkeypatch, uid=ADAM, name="Adam", is_admin=True)
+    admin = _client(monkeypatch, uid=ADAM, name="Alex", is_admin=True)
     admin.post("/settings/photos", data={"max_photos": "6", "csrf_token": "csrf"})
     assert photos.max_per_post() == 6
     r = admin.post("/settings/photos", data={"max_photos": "99", "csrf_token": "csrf"}, follow_redirects=False)

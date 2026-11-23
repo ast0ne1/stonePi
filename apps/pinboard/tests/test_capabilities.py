@@ -11,7 +11,7 @@ from stonepi_auth.session import COOKIE_NAME, CSRF_COOKIE, encode_session
 
 JO = "16fd2706-8baf-433b-82eb-8c7fada847da"
 ADAM = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-HOUSEHOLD = [{"id": ADAM, "name": "Adam"}, {"id": JO, "name": "Jo"}]
+HOUSEHOLD = [{"id": ADAM, "name": "Alex"}, {"id": JO, "name": "Jo"}]
 SECRET = "pin-secret"
 
 
@@ -77,7 +77,7 @@ def test_member_with_post_notices_can_post(monkeypatch):
 
 
 def test_admin_and_standalone_post_notices_without_grant(monkeypatch):
-    _client(monkeypatch, is_admin=True, uid=ADAM, name="Adam").post("/notice", data={"text": "A", "csrf_token": "csrf"})
+    _client(monkeypatch, is_admin=True, uid=ADAM, name="Alex").post("/notice", data={"text": "A", "csrf_token": "csrf"})
     _client(monkeypatch, secret="").post("/notice", data={"text": "B", "csrf_token": "csrf"})
     assert sorted(n["text"] for n in store.list_items()["notices"]) == ["A", "B"]
 
@@ -97,7 +97,7 @@ def test_member_without_assign_others_cannot_assign_someone_else(monkeypatch):
     c = _client(monkeypatch, perms={"can_post_notices": True, "can_assign_others": False})
     r = c.post("/reminder", data={"text": "Bins", "assignee_user": ADAM, "csrf_token": "csrf"}, follow_redirects=False)
     assert "err=" in r.headers["location"]
-    r = c.post("/reminder", data={"text": "Bins", "assignee": "Adam", "csrf_token": "csrf"}, follow_redirects=False)
+    r = c.post("/reminder", data={"text": "Bins", "assignee": "Alex", "csrf_token": "csrf"}, follow_redirects=False)
     assert "err=" in r.headers["location"]
     assert store.list_items()["reminders"] == []
 
@@ -125,12 +125,12 @@ def test_api_reminder_respects_assign_others(monkeypatch):
 def test_member_with_assign_others_and_admin_are_unrestricted(monkeypatch):
     c = _client(monkeypatch, perms=ALL)
     assert "Anyone (household)" in c.get("/reminders").text
-    c.post("/reminder", data={"text": "For Adam", "assignee_user": ADAM, "csrf_token": "csrf"})
+    c.post("/reminder", data={"text": "For Alex", "assignee_user": ADAM, "csrf_token": "csrf"})
     c.post("/reminder", data={"text": "Household", "csrf_token": "csrf"})
-    a = _client(monkeypatch, is_admin=True, uid=ADAM, name="Adam")
+    a = _client(monkeypatch, is_admin=True, uid=ADAM, name="Alex")
     a.post("/api/reminder", json={"text": "For Jo", "assignee_user": JO}, headers={"X-StonePi-CSRF": "csrf"})
     by_text = {r["text"]: r["assignee_user"] for r in store.list_items()["reminders"]}
-    assert by_text == {"For Adam": ADAM, "Household": "", "For Jo": JO}
+    assert by_text == {"For Alex": ADAM, "Household": "", "For Jo": JO}
 
 
 def test_cookie_from_before_the_capabilities_keeps_defaults(monkeypatch):

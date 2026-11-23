@@ -211,7 +211,7 @@ def test_every_spine_item_has_a_title(tmp_path: Path):
 
 def test_layout_firmware_follows_manual_choice_then_detection():
     db = _session()
-    user = User(username="adam", role="user", active=True)
+    user = User(username="alex", role="user", active=True)
     db.add(user)
     db.commit()
     uid = int(user.id)

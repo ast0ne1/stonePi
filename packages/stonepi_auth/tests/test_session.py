@@ -15,8 +15,8 @@ def test_round_trip_session(tmp_path, monkeypatch):
     token = encode_session(
         secret="secret",
         user_id="abc",
-        username="adam",
-        display_name="Adam",
+        username="alex",
+        display_name="Alex",
         is_admin=True,
         apps=["newscast", "dashboard"],
         session_id="sid-1",
@@ -25,7 +25,7 @@ def test_round_trip_session(tmp_path, monkeypatch):
     )
     user = decode_session(token, "secret")
     assert user is not None
-    assert user.username == "adam"
+    assert user.username == "alex"
     assert user.can_access("newscast")
     assert user.has_capability("newscast", "can_use_ntfy")
     assert not user.can_access("fileserve")
@@ -42,8 +42,8 @@ def test_revoked_session_is_rejected(tmp_path, monkeypatch):
     token = encode_session(
         secret="secret",
         user_id="abc",
-        username="adam",
-        display_name="Adam",
+        username="alex",
+        display_name="Alex",
         is_admin=False,
         apps=["dashboard"],
         session_id="sid-revoked",
@@ -61,8 +61,8 @@ def test_corrupt_revocation_ledger_rejects_session(tmp_path, monkeypatch):
     token = encode_session(
         secret="secret",
         user_id="abc",
-        username="adam",
-        display_name="Adam",
+        username="alex",
+        display_name="Alex",
         is_admin=False,
         apps=["dashboard"],
         session_id="sid-corrupt",
@@ -123,7 +123,7 @@ def test_safe_next():
     assert safe_next("http://127.0.0.1:8001/").startswith("http://127.0.0.1:8001")
     assert safe_next("http://stonepi.home/") == "http://stonepi.home/"
     assert safe_next("http://stonepi.local/") == "http://stonepi.local/"
-    assert safe_next("http://192.168.0.225/") == "http://192.168.0.225/"
+    assert safe_next("http://192.168.1.20/") == "http://192.168.1.20/"
 
 
 def test_prefix_rewrite():

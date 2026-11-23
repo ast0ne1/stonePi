@@ -446,10 +446,10 @@
           </div>
           <p>From your <strong>Windows PC</strong> (PowerShell), with the unzipped project at e.g. <code>C:\Users\You\stonePi</code>:</p>
           <div class="cmd">
-            <pre>scp -r C:\Users\You\stonePi\* adam@stonepi.local:~/stonePi/</pre>
+            <pre>scp -r C:\Users\You\stonePi\* you@stonepi.local:~/stonePi/</pre>
             <button type="button" data-copy>Copy</button>
           </div>
-          <p class="muted">Replace <code>adam</code> and the path. Then SSH in and run the installer from <code>~/stonePi</code> (next steps).</p>
+          <p class="muted">Replace <code>you</code> and the path. Then SSH in and run the installer from <code>~/stonePi</code> (next steps).</p>
           <div class="cmd">
             <pre>cd ~/stonePi
 sudo bash deploy/install.sh --hostname stonepi</pre>
@@ -466,12 +466,12 @@ sudo bash deploy/install.sh --hostname stonepi</pre>
       <section class="step" id="ssh" data-step="ssh">
         <div class="hero">
           <h1>SSH in</h1>
-          <p class="lede">Replace <code>adam</code> with the username you set in Imager.</p>
+          <p class="lede">Replace <code>you</code> with the username you set in Imager.</p>
         </div>
         <div class="card">
           <h2>Connect</h2>
           <div class="cmd">
-            <pre>ssh adam@stonepi.local</pre>
+            <pre>ssh you@stonepi.local</pre>
             <button type="button" data-copy>Copy</button>
           </div>
           <p class="muted">If <code>.local</code> does not resolve yet, use the Pi’s IP from your router.</p>

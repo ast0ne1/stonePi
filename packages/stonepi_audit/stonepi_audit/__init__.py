@@ -3,7 +3,7 @@
 Each service keeps its own SQLite file; there is no central audit service::
 
     audit = AuditLog(data_dir / "audit.db", retention_days=90)
-    audit.record(actor="binding:7", subject="adam", action="get_status",
+    audit.record(actor="binding:7", subject="alex", action="get_status",
                  decision=ALLOWED, params={"days": 3}, size=412, duration_ms=38)
     audit.query(since=..., actor=..., decision=...)
 

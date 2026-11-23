@@ -150,9 +150,9 @@ def test_fetch_profile_forbidden_explains_user_management():
 
 def test_fetch_profile_name():
     client = httpx.Client(
-        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"id": "u1", "display_name": "Adam"}))
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"id": "u1", "display_name": "Alex"}))
     )
-    assert spotify.fetch_profile("tok", client=client) == {"id": "u1", "name": "Adam"}
+    assert spotify.fetch_profile("tok", client=client) == {"id": "u1", "name": "Alex"}
 
 
 @pytest.mark.parametrize(

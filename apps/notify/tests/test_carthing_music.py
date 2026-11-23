@@ -65,7 +65,7 @@ def fake_spotify(monkeypatch, *, refresh="r1"):
         return {"access_token": "a1", "refresh_token": refresh, "expires_in": 3600}
 
     monkeypatch.setattr(spotify, "exchange_code", exchange)
-    monkeypatch.setattr(spotify, "fetch_profile", lambda token, client=None: {"id": "u1", "name": "Adam"})
+    monkeypatch.setattr(spotify, "fetch_profile", lambda token, client=None: {"id": "u1", "name": "Alex"})
     return seen
 
 
@@ -96,10 +96,10 @@ def test_http_page_uses_loopback_and_paste_finishes(store, monkeypatch):
     state = query["state"][0]
     pasted = f"{spotify.LOOPBACK_REDIRECT}?code=the-code&state={state}"
     done = post(client, action="paste", callback_url=pasted)
-    assert "msg=" in done.headers["location"] and "Adam" in done.headers["location"]
+    assert "msg=" in done.headers["location"] and "Alex" in done.headers["location"]
     assert seen["code"] == "the-code" and seen["redirect_uri"] == spotify.LOOPBACK_REDIRECT and seen["verifier"]
     assert store["vault"].get(spotify.REFRESH_TOKEN_KEY) == "r1"
-    assert carthing.music_account()["name"] == "Adam"
+    assert carthing.music_account()["name"] == "Alex"
     # The state is single-use.
     assert "err=" in post(client, action="paste", callback_url=pasted).headers["location"]
     assert "Connected as" in client.get("/displays/carthing/setup").text
@@ -132,7 +132,7 @@ def test_paste_rejects_junk():
 def test_disconnect_clears_token_and_account(store):
     store["vault"].set(spotify.CLIENT_ID_KEY, CLIENT_ID)
     store["vault"].set(spotify.REFRESH_TOKEN_KEY, "r1")
-    carthing.save_music_account("Adam", "u1")
+    carthing.save_music_account("Alex", "u1")
     response = post(admin_client(), action="disconnect")
     assert "msg=" in response.headers["location"]
     assert store["vault"].get(spotify.REFRESH_TOKEN_KEY) == ""
@@ -178,7 +178,7 @@ def test_editor_has_music_settings():
 def test_card_shows_expiry_and_admin_can_change_it(store):
     store["vault"].set(spotify.CLIENT_ID_KEY, CLIENT_ID)
     store["vault"].set(spotify.REFRESH_TOKEN_KEY, "r1")
-    carthing.save_music_account("Adam", "u1")
+    carthing.save_music_account("Alex", "u1")
     client = admin_client()
     expected = carthing.music_expiry()["expires_on"]
     page = client.get("/displays/carthing/setup").text
@@ -200,7 +200,7 @@ def test_expiry_check_alerts_once_per_date(store, monkeypatch):
     sent = []
     monkeypatch.setattr(stonepi_notify, "ingest_event", lambda event: sent.append(event) or {"ok": True})
     store["vault"].set(spotify.REFRESH_TOKEN_KEY, "r1")
-    carthing.save_music_account("Adam", "u1")
+    carthing.save_music_account("Alex", "u1")
     carthing.set_music_expiry("2027-04-17")
     assert carthing_routes.check_music_expiry(today=date(2027, 3, 1)) == ""
     assert carthing_routes.check_music_expiry(today=date(2027, 4, 10)) == "soon"
@@ -216,7 +216,7 @@ def test_expiry_check_alerts_once_per_date(store, monkeypatch):
 def test_expiry_check_skips_when_disconnected(store):
     from datetime import date
 
-    carthing.save_music_account("Adam", "u1")
+    carthing.save_music_account("Alex", "u1")
     assert carthing_routes.check_music_expiry(today=date(2030, 1, 1)) == ""
 
 
@@ -262,7 +262,7 @@ def test_daily_expiry_check_runs_in_the_morning_and_retries_hourly(store, monkey
 def test_card_render_doesnt_ask_the_panel_service(store, monkeypatch):
     store["vault"].set(spotify.CLIENT_ID_KEY, CLIENT_ID)
     store["vault"].set(spotify.REFRESH_TOKEN_KEY, "r1")
-    carthing.save_music_account("Adam", "u1")
+    carthing.save_music_account("Alex", "u1")
     store["panel"].clear()
     page = admin_client().get("/displays/carthing/setup").text
     assert "data-ct-expiry-revoked" in page and "/internal/status" not in store["panel"]

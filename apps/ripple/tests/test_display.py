@@ -240,7 +240,7 @@ def test_display_settings_are_admin_only(monkeypatch, nudges):
     jo = _member(monkeypatch)
     r = jo.post("/settings/display", data={"layout": "list", "posts": "4", "csrf_token": "csrf"}, follow_redirects=False)
     assert "err=" in r.headers["location"] and display.layout() == "hero"
-    admin = _member(monkeypatch, uid=ADAM, name="Adam", is_admin=True)
+    admin = _member(monkeypatch, uid=ADAM, name="Alex", is_admin=True)
     admin.post("/settings/display", data={"layout": "list", "posts": "4", "csrf_token": "csrf"})
     assert (display.layout(), display.post_count()) == ("list", 4)
     bad = admin.post("/settings/display", data={"layout": "grid", "posts": "4", "csrf_token": "csrf"}, follow_redirects=False)
@@ -250,7 +250,7 @@ def test_display_settings_are_admin_only(monkeypatch, nudges):
 
 def test_setup_button_opens_notify_with_ripple_picked(monkeypatch):
     monkeypatch.setattr(notify, "display_status", lambda secret: [])
-    admin = _member(monkeypatch, uid=ADAM, name="Adam", is_admin=True)
+    admin = _member(monkeypatch, uid=ADAM, name="Alex", is_admin=True)
     html = admin.get("/settings?tab=display").text
     assert "No TRMNL shows the family board yet" in html
     assert 'href="http://127.0.0.1:8012/displays?add=ripple#add-display"' in html
@@ -269,7 +269,7 @@ def test_settings_show_how_the_family_display_is_doing(monkeypatch):
          "last_push_at": "", "last_push_ok": False, "last_push_message": ""},
     ]
     monkeypatch.setattr(notify, "display_status", lambda secret: [dict(d) for d in displays])
-    html = _member(monkeypatch, uid=ADAM, name="Adam", is_admin=True).get("/settings?tab=display").text
+    html = _member(monkeypatch, uid=ADAM, name="Alex", is_admin=True).get("/settings?tab=display").text
     assert "Mum and Dad" in html and "Last updated" in html
     assert "Last update failed: TRMNL rate limit" in html
     assert "Not pushing: open it in Notify" in html
@@ -278,7 +278,7 @@ def test_settings_show_how_the_family_display_is_doing(monkeypatch):
 
 def test_settings_say_when_notify_cannot_be_asked(monkeypatch):
     monkeypatch.setattr(notify, "display_status", lambda secret: None)
-    html = _member(monkeypatch, uid=ADAM, name="Adam", is_admin=True).get("/settings?tab=display").text
+    html = _member(monkeypatch, uid=ADAM, name="Alex", is_admin=True).get("/settings?tab=display").text
     assert "Couldn't check Notify" in html and "Set up the family display" in html
 
 
@@ -304,7 +304,7 @@ def test_every_change_the_display_shows_nudges_notify(monkeypatch, nudges):
     pid = db.list_posts()[0][0]["id"]
     c.post(f"/posts/{pid}", data={"body": "One, edited", "show_on_display": "1", "csrf_token": "csrf"})
     c.post(f"/posts/{pid}/delete", data={"csrf_token": "csrf"})
-    admin = _member(monkeypatch, uid=ADAM, name="Adam", is_admin=True)
+    admin = _member(monkeypatch, uid=ADAM, name="Alex", is_admin=True)
     admin.post("/settings/board", data={"board_name": "The Stones", "csrf_token": "csrf"})
     assert len(nudges) == 4
     _post(c, "", show=True)  # refused (empty): no nudge

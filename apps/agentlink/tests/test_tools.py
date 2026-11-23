@@ -23,7 +23,7 @@ def binding(tmp_path, monkeypatch):
     monkeypatch.setattr(people, "user_enabled", lambda _uid: True)
     monkeypatch.setattr(people, "user_apps", lambda _uid: {"eventtrakr", "pinboard", "newscast"})
     monkeypatch.setattr(status, "watch", lambda: WATCH)
-    b, _token = deps.store().create_pebble(device_id="pbl-a0b1c2d3e4f5", user_id=USER, user_name="Adam")
+    b, _token = deps.store().create_pebble(device_id="pbl-a0b1c2d3e4f5", user_id=USER, user_name="Alex")
     return b
 
 
@@ -227,12 +227,12 @@ def test_prompt_knows_pebble_and_the_owners_apps(binding, app_calls, fresh_mood,
     b = {**b, "battery": "64", "last_path": "away"}
     monkeypatch.setattr(people, "user_apps", lambda _uid: {"eventtrakr", "fileserve"})
     about = ask._about(b)
-    assert "you belong to Adam" in about and "Your mood is" in about and "64%" in about and "away from home" in about
+    assert "you belong to Alex" in about and "Your mood is" in about and "64%" in about and "away from home" in about
     guide = ask._app_guide(b)
     assert "EventTrakr" in guide and "get_events (on)" in guide and "search_events (off)" in guide
     assert "FileServe" in guide and "can't read this app yet" in guide
     assert "Pinboard" not in guide and "NewsCast" not in guide  # apps the owner doesn't have
-    system = ask.SYSTEM_PROMPT.format(owner="Adam", now="now", about=about, guide=guide, facts="{}", previous="")
+    system = ask.SYSTEM_PROMPT.format(owner="Alex", now="now", about=about, guide=guide, facts="{}", previous="")
     assert "switch it on in Sidekick" in system
 
 

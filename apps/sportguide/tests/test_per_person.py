@@ -70,7 +70,7 @@ def test_same_match_alerts_two_watchers_separately(sent):
     db.replace_source_listings("wheresthematch", [_listing("a1", "Arsenal vs Chelsea")])
     notify_service.check_all_watching(now=NOW)
     assert sorted(e["user"] for e in sent) == sorted([ADAM, JO])
-    # Distinct dedupe keys, so Notify doesn't treat Jo's alert as a repeat of Adam's.
+    # Distinct dedupe keys, so Notify doesn't treat Jo's alert as a repeat of Alex's.
     assert len({e["dedupe_key"] for e in sent}) == 2
     notify_service.check_all_watching(now=NOW)
     assert len(sent) == 2  # each person only once
@@ -166,8 +166,8 @@ def _teams_box(html: str) -> str:
 
 def test_first_admin_page_view_moves_shared_teams(monkeypatch):
     db.set_watched_teams(db.LOCAL_KEY, ["Arsenal"])
-    adam = _client(monkeypatch, ADAM, is_admin=True)
-    assert _teams_box(adam.get("/settings?tab=watch").text).strip() == "Arsenal"
+    alex = _client(monkeypatch, ADAM, is_admin=True)
+    assert _teams_box(alex.get("/settings?tab=watch").text).strip() == "Arsenal"
     assert db.get_watched_teams(db.LOCAL_KEY) == []
 
 
@@ -180,11 +180,11 @@ def test_member_page_view_does_not_take_shared_teams(monkeypatch):
 
 def test_saving_teams_and_lead_time_is_per_person(monkeypatch):
     db.replace_source_listings("wheresthematch", [_listing("a1", "Arsenal vs Chelsea"), _listing("d1", "Denmark vs Sweden")])
-    adam = _client(monkeypatch, ADAM, is_admin=True)
+    alex = _client(monkeypatch, ADAM, is_admin=True)
     jo = _client(monkeypatch, JO, is_admin=False)
     jo.post("/settings/watch/add", data={"team": "denmark", "csrf_token": "csrf"})
     jo.post("/settings/notifications", data={"notify_approaching_minutes": "15", "csrf_token": "csrf"})
-    adam.post("/settings/watch/add", data={"team": "arsenal", "csrf_token": "csrf"})
+    alex.post("/settings/watch/add", data={"team": "arsenal", "csrf_token": "csrf"})
     assert db.get_watched_teams(JO) == ["Denmark"]
     assert db.get_watched_teams(ADAM) == ["Arsenal"]
     assert db.approaching_lead_minutes(JO) == 15

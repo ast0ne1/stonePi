@@ -23,7 +23,7 @@ def _session() -> Session:
     return Session(engine)
 
 
-def _user(db: Session, name: str = "adam") -> int:
+def _user(db: Session, name: str = "alex") -> int:
     user = User(username=name, role="user", active=True)
     db.add(user)
     db.commit()
@@ -100,7 +100,7 @@ def test_a_paper_being_sent_is_left_alone(tmp_path: Path):
 
 def test_scheduler_tidies_every_account_even_without_auto_push(tmp_path: Path, monkeypatch):
     db = _session()
-    a, b = _user(db, "adam"), _user(db, "bea")
+    a, b = _user(db, "alex"), _user(db, "bea")
     for uid in (a, b):
         _queue_papers(db, uid, tmp_path, [TODAY - timedelta(days=n) for n in (0, 5)])
     user_settings.set_value(db, a, "reader_keep_days", "3")

@@ -31,7 +31,7 @@ def _session() -> Session:
     engine = create_engine("sqlite://", future=True)
     Base.metadata.create_all(engine)
     db = Session(engine)
-    db.add(User(username="adam", password="x", role="admin"))
+    db.add(User(username="alex", password="x", role="admin"))
     db.commit()
     return db
 

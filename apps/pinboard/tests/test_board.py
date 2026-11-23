@@ -15,7 +15,7 @@ from stonepi_auth.session import COOKIE_NAME, CSRF_COOKIE, encode_session
 
 JO = "16fd2706-8baf-433b-82eb-8c7fada847da"
 ADAM = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-HOUSEHOLD = [{"id": ADAM, "name": "Adam"}, {"id": JO, "name": "Jo"}]
+HOUSEHOLD = [{"id": ADAM, "name": "Alex"}, {"id": JO, "name": "Jo"}]
 SECRET = "pin-secret"
 ALL = {"can_post_notices": True, "can_assign_others": True}
 FETCH = {"X-Requested-With": "fetch"}
@@ -119,7 +119,7 @@ def test_signed_out_is_refused(monkeypatch):
 def test_only_author_or_admin_edits_and_removes(monkeypatch):
     jo = _client(monkeypatch, perms=ALL)
     card_id = _add(jo, type="note", text="Jo's note")["id"]
-    adam_member = _client(monkeypatch, perms=ALL, uid=ADAM, name="Adam")
+    adam_member = _client(monkeypatch, perms=ALL, uid=ADAM, name="Alex")
     res = adam_member.post(f"/cards/{card_id}/edit", data={"csrf_token": "csrf", "text": "Hijack"}, headers=FETCH)
     assert res.status_code == 403
     assert adam_member.post(f"/cards/{card_id}/delete", data={"csrf_token": "csrf"}, headers=FETCH).status_code == 403
@@ -132,7 +132,7 @@ def test_only_author_or_admin_edits_and_removes(monkeypatch):
     card = store.get_card(card_id)
     assert card["data"]["text"] == "Edited" and card["color"] == "green" and card["area_id"] == area["id"]
 
-    admin = _client(monkeypatch, is_admin=True, uid=ADAM, name="Adam")
+    admin = _client(monkeypatch, is_admin=True, uid=ADAM, name="Alex")
     assert admin.post(f"/cards/{card_id}/delete", data={"csrf_token": "csrf"}, headers=FETCH).json()["ok"]
     assert store.get_card(card_id) is None
 
@@ -172,10 +172,10 @@ def test_checklist_edit_keeps_ticks_and_moves_on(monkeypatch):
 
 
 def test_who_may_tick_a_reminder(monkeypatch):
-    adam = _client(monkeypatch, perms=ALL, uid=ADAM, name="Adam")
-    for_jo = _add(adam, type="reminder", text="Jo's dentist", assignee_user=JO)["id"]
-    household = _add(adam, type="reminder", text="Bins")["id"]
-    for_adam = _add(adam, type="reminder", text="Adam's MOT", assignee_user=ADAM)["id"]
+    alex = _client(monkeypatch, perms=ALL, uid=ADAM, name="Alex")
+    for_jo = _add(alex, type="reminder", text="Jo's dentist", assignee_user=JO)["id"]
+    household = _add(alex, type="reminder", text="Bins")["id"]
+    for_adam = _add(alex, type="reminder", text="Alex's MOT", assignee_user=ADAM)["id"]
 
     jo = _client(monkeypatch, perms=ALL)
     tick = lambda cid: jo.post(f"/cards/{cid}/done", data={"csrf_token": "csrf", "done": "1"}, headers=FETCH)  # noqa: E731
@@ -221,7 +221,7 @@ def test_settings_board_admin_and_member(monkeypatch):
     member.post("/settings/auto-remove", data={"csrf_token": "csrf", "days": "7"})
     assert [a["name"] for a in store.areas()] == ["Household"] and store.auto_remove_days() == 0
 
-    admin = _client(monkeypatch, is_admin=True, uid=ADAM, name="Adam")
+    admin = _client(monkeypatch, is_admin=True, uid=ADAM, name="Alex")
     admin.post("/settings/areas", data={"csrf_token": "csrf", "name": "Links"})
     admin.post("/settings/auto-remove", data={"csrf_token": "csrf", "days": "7"})
     assert [a["name"] for a in store.areas()] == ["Household", "Links"] and store.auto_remove_days() == 7

@@ -121,7 +121,7 @@ def _session() -> Session:
 
 def test_local_admin_role_follows_the_platform():
     db = _session()
-    platform = SimpleNamespace(user_id="u-1", username="adam", display_name="", is_admin=True, permissions={})
+    platform = SimpleNamespace(user_id="u-1", username="alex", display_name="", is_admin=True, permissions={})
     user = users_service.get_or_create_from_platform(db, platform)
     assert user.role == "admin" and user.can_add_custom_sources
 
@@ -133,9 +133,9 @@ def test_local_admin_role_follows_the_platform():
 
 def test_linked_local_admin_is_demoted_when_platform_says_member():
     db = _session()
-    db.add(User(username="adam", password="", role="admin", can_add_custom_sources=True))
+    db.add(User(username="alex", password="", role="admin", can_add_custom_sources=True))
     db.commit()
-    platform = SimpleNamespace(user_id="u-2", username="adam", display_name="", is_admin=False, permissions={})
+    platform = SimpleNamespace(user_id="u-2", username="alex", display_name="", is_admin=False, permissions={})
     user = users_service.get_or_create_from_platform(db, platform)
     assert user.auth_user_id == "u-2" and user.role == "user"
 

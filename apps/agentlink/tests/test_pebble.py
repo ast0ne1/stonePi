@@ -78,7 +78,7 @@ def poll(code="K7M4", device=DEVICE, headers=None):
 
 def paired(nickname="Kitchen") -> tuple[str, dict]:
     assert poll().status_code == 202
-    r = signed(f"{internal.PREFIX}/pebble/claim", {"code": "K7M4", "user_id": "u1", "user_name": "Adam", "nickname": nickname})
+    r = signed(f"{internal.PREFIX}/pebble/claim", {"code": "K7M4", "user_id": "u1", "user_name": "Alex", "nickname": nickname})
     assert r.status_code == 200, r.text
     r = poll()
     assert r.status_code == 200, r.text
@@ -109,11 +109,11 @@ def test_claim_flow_and_codes():
     assert r.status_code == 202 and r.json()["status"] == "waiting"
     assert poll(device="pbl-ffffffffffff").json()["error"] == "code_in_use"
     # Sidekick can only claim a code a device is showing.
-    r = signed(f"{internal.PREFIX}/pebble/claim", {"code": "AAAA", "user_id": "u1", "user_name": "Adam"})
+    r = signed(f"{internal.PREFIX}/pebble/claim", {"code": "AAAA", "user_id": "u1", "user_name": "Alex"})
     assert r.status_code == 404
     token, body = paired()
     assert token.startswith("pbt_") and len(token) == 47
-    assert body["owner"] == "Adam" and body["config"]["nickname"] == "Kitchen"
+    assert body["owner"] == "Alex" and body["config"]["nickname"] == "Kitchen"
     assert body["config"]["hosts"] == {"lan": "http://192.168.1.20", "away": None}
     assert poll().json()["error"] == "code_expired"  # token handed out once
 
@@ -292,7 +292,7 @@ def test_ask_dev_pipeline(isolated, monkeypatch):
     assert "**" not in reply and "https://" not in reply and reply.startswith("All good.")
     function_id, kwargs = isolated[-1]
     assert function_id == "pebble.reply"
-    assert '"get_status"' in kwargs["system"] and "Adam" in kwargs["system"]
+    assert '"get_status"' in kwargs["system"] and "Alex" in kwargs["system"]
     # Mood turns proud after a good ask; the audit has the ask and the get_status it used, no words.
     assert client.get(f"{B}/mood", headers=auth(token)).json()["mood"] == "proud"
     actions = [row["action"] for row in deps.audit().query()]
@@ -512,12 +512,12 @@ def test_lan_url_skips_loopback_and_tailscale(monkeypatch):
     monkeypatch.setattr(env, "lan_port", 80)
     for bad in ("127.0.0.1", "100.101.102.103", "8.8.8.8"):
         assert not pebble._home_ip(bad)
-    assert pebble._home_ip("192.168.0.223") and pebble._home_ip("10.0.0.5")
+    assert pebble._home_ip("192.168.1.21") and pebble._home_ip("10.0.0.5")
     monkeypatch.setattr(pebble, "_lan_ip", lambda: "")
     monkeypatch.setenv("STONEPI_HOSTNAME", "stonepi")
     assert pebble.lan_url() == "http://stonepi.local"
-    monkeypatch.setattr(pebble, "_lan_ip", lambda: "192.168.0.223")
-    assert pebble.lan_url() == "http://192.168.0.223"
+    monkeypatch.setattr(pebble, "_lan_ip", lambda: "192.168.1.21")
+    assert pebble.lan_url() == "http://192.168.1.21"
 
 
 def test_whisper_gets_the_vocabulary(monkeypatch):

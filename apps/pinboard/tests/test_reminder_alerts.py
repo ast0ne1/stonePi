@@ -13,7 +13,7 @@ from stonepi_auth.session import COOKIE_NAME, CSRF_COOKIE, encode_session
 
 JO = "16fd2706-8baf-433b-82eb-8c7fada847da"
 ADAM = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-HOUSEHOLD = [{"id": ADAM, "name": "Adam"}, {"id": JO, "name": "Jo"}]
+HOUSEHOLD = [{"id": ADAM, "name": "Alex"}, {"id": JO, "name": "Jo"}]
 SECRET = "pin-secret"
 TODAY = date(2026, 9, 27)
 
@@ -144,7 +144,7 @@ def test_bad_owner_falls_back_to_household(sent):
 # -- pages -----------------------------------------------------------------------------
 
 
-def _client(monkeypatch, *, secret=SECRET, is_admin=True, uid=ADAM, name="Adam") -> TestClient:
+def _client(monkeypatch, *, secret=SECRET, is_admin=True, uid=ADAM, name="Alex") -> TestClient:
     monkeypatch.setattr(routes, "_session_secret", lambda: secret)
     monkeypatch.setattr(routes, "bell_context", lambda user, **kw: {"show": False})
     monkeypatch.setattr(people, "household_people", lambda s: list(HOUSEHOLD) if s else [])
@@ -202,7 +202,7 @@ def test_new_notice_alerts_household(monkeypatch, sent):
     c.post("/notice", data={"text": "Dinner at 7", "csrf_token": "csrf"})
     event = sent[0]
     assert event["id"] == "pinboard.notice_posted" and event["audience"] == "household"
-    assert event["summary"] == "Adam: Dinner at 7"
+    assert event["summary"] == "Alex: Dinner at 7"
 
 
 def test_standalone_notice_sends_nothing(monkeypatch, sent):

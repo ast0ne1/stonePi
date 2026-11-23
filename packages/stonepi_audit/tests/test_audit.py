@@ -11,11 +11,11 @@ def test_summarise_caps_drops_secrets_and_flattens():
 
 def test_record_and_query(tmp_path):
     log = AuditLog(tmp_path / "audit.db")
-    log.record(actor="binding:1", subject="adam", action="get_status", decision=ALLOWED, size=10, now=1000)
+    log.record(actor="binding:1", subject="alex", action="get_status", decision=ALLOWED, size=10, now=1000)
     log.record(actor="binding:2", subject="eva", action="ask", decision=denied("away_disabled"), now=1001)
     rows = log.query()
     assert [r["action"] for r in rows] == ["ask", "get_status"]
-    assert log.query(actor="binding:1")[0]["subject"] == "adam"
+    assert log.query(actor="binding:1")[0]["subject"] == "alex"
     assert log.query(decision="DENIED")[0]["decision"] == "DENIED:away_disabled"
     assert log.query(since=1000.5)[0]["actor"] == "binding:2"
 

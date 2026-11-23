@@ -142,7 +142,7 @@ def test_admin_all_view_and_filter(env):
     client, store = env
     _make(client, store, ALICE, "Alice", "Alice game")
     _make(client, store, BOB, "Bob", "Bob game")
-    _as(client, ADMIN, "Adam", admin=True)
+    _as(client, ADMIN, "Alex", admin=True)
     mine = client.get("/projects").text
     assert "Alice game" not in mine and "All projects" in mine
     everyone = client.get("/projects?view=all").text
@@ -155,7 +155,7 @@ def test_admin_all_view_and_filter(env):
 def test_admin_can_manage_anothers_project(env):
     client, store = env
     pid = _make(client, store, ALICE, "Alice", "Alice game")
-    _as(client, ADMIN, "Adam", admin=True)
+    _as(client, ADMIN, "Alex", admin=True)
     page = client.get(f"/p/{pid}")
     assert page.status_code == 200
     assert "Alice's" in page.text and "?view=all" in page.text
@@ -173,7 +173,7 @@ def test_ownerless_projects_go_to_the_admin(env):
     page = _as(client, ALICE, "Alice").get("/projects").text
     assert "Old game" not in page  # members never see unowned projects
     assert client.get(f"/p/{legacy['id']}").status_code == 404
-    page = _as(client, ADMIN, "Adam", admin=True).get("/projects").text
+    page = _as(client, ADMIN, "Alex", admin=True).get("/projects").text
     assert "Old game" in page  # now under the admin's own projects
     assert store.get_project(legacy["id"])["owner_id"] == ADMIN
 

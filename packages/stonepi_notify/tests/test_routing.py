@@ -338,10 +338,10 @@ def test_quiet_hours_off_or_bad_times():
 
 def test_topic_is_long_and_random(tmp_path):
     stonepi_notify.configure(data_dir=tmp_path)
-    a = stonepi_notify.generate_topic("Adam Stone!")
-    b = stonepi_notify.generate_topic("Adam Stone!")
+    a = stonepi_notify.generate_topic("Alex Morgan!")
+    b = stonepi_notify.generate_topic("Alex Morgan!")
     assert a != b
-    assert a.startswith("stonepi-adamstone-")
+    assert a.startswith("stonepi-alexmorgan-")
     assert len(a.rsplit("-", 1)[1]) >= 16
 
 
@@ -374,7 +374,7 @@ def test_quiet_hours_merge_and_validate(tmp_path):
 
 
 def test_redact_topic():
-    assert stonepi_notify.redact_topic("stonepi-adam-9f3k2q7wabcdefgh") == "stonepi-adam-9f…"
+    assert stonepi_notify.redact_topic("stonepi-alex-9f3k2q7wabcdefgh") == "stonepi-alex-9f…"
     assert stonepi_notify.redact_topic("stonepi") == "sto…"
     assert stonepi_notify.redact_topic("") == ""
 

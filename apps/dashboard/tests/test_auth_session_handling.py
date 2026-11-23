@@ -25,7 +25,7 @@ def _restarting(*_a, **_k):
 
 @pytest.fixture
 def client(monkeypatch):
-    admin = PlatformUser(user_id="p-admin", username="adam", display_name="Adam", is_admin=True,
+    admin = PlatformUser(user_id="p-admin", username="alex", display_name="Alex", is_admin=True,
                          apps=["dashboard"], session_id="s")
     monkeypatch.setattr(services, "current_user", lambda cookies: admin)
     monkeypatch.setattr(services, "catalog_apps", lambda **kw: APPS)

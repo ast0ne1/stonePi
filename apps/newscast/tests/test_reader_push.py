@@ -412,7 +412,7 @@ def test_flush_uploads_library_crosspoint_task(tmp_path: Path, monkeypatch):
 def _reader_user(db: Session) -> int:
     from app.models import User
 
-    user = User(username="adam", role="user", active=True)
+    user = User(username="alex", role="user", active=True)
     db.add(user)
     db.commit()
     return int(user.id)
@@ -459,8 +459,8 @@ def test_resend_of_unchanged_paper_is_skipped(tmp_path: Path, monkeypatch):
     path = tmp_path / "news-2026-09-29.epub"
     path.write_bytes(b"paper v1")
     digest = reader_push._file_digest(path)
-    _completed_upload(db, uid, path, "/News/adam/NewsCast.epub", digest)
-    enqueue_sync_file(db, path, "NewsCast.epub", kind="crosspoint", save_path="/News/adam/NewsCast.epub", user_id=uid)
+    _completed_upload(db, uid, path, "/News/alex/NewsCast.epub", digest)
+    enqueue_sync_file(db, path, "NewsCast.epub", kind="crosspoint", save_path="/News/alex/NewsCast.epub", user_id=uid)
     deleted: list[str] = []
     uploaded: list[tuple] = []
     _online_reader(monkeypatch, names={"NewsCast.epub"}, deleted=deleted, uploaded=uploaded)
@@ -477,8 +477,8 @@ def test_resend_of_changed_paper_replaces_readers_copy(tmp_path: Path, monkeypat
     uid = _reader_user(db)
     path = tmp_path / "news-2026-09-29.epub"
     path.write_bytes(b"paper v2")
-    previous = _completed_upload(db, uid, path, "/News/adam/NewsCast.epub", "old-digest")
-    enqueue_sync_file(db, path, "NewsCast.epub", kind="crosspoint", save_path="/News/adam/NewsCast.epub", user_id=uid)
+    previous = _completed_upload(db, uid, path, "/News/alex/NewsCast.epub", "old-digest")
+    enqueue_sync_file(db, path, "NewsCast.epub", kind="crosspoint", save_path="/News/alex/NewsCast.epub", user_id=uid)
     deleted: list[str] = []
     uploaded: list[tuple] = []
     _online_reader(monkeypatch, names={"NewsCast.epub"}, deleted=deleted, uploaded=uploaded)
@@ -486,8 +486,8 @@ def test_resend_of_changed_paper_replaces_readers_copy(tmp_path: Path, monkeypat
     result = reader_push.flush_pending(db, user_id=uid)
 
     assert result["uploaded"] == 1
-    assert deleted == ["/News/adam/NewsCast.epub"]
-    assert uploaded == [("NewsCast.epub", "/News/adam")]
+    assert deleted == ["/News/alex/NewsCast.epub"]
+    assert uploaded == [("NewsCast.epub", "/News/alex")]
     db.refresh(previous)
     assert previous.removed_at is not None
     newest = db.query(SyncTask).filter(SyncTask.id != previous.id).one()
@@ -499,8 +499,8 @@ def test_resend_after_reader_deleted_file_uploads_without_delete(tmp_path: Path,
     uid = _reader_user(db)
     path = tmp_path / "news-2026-09-29.epub"
     path.write_bytes(b"paper v1")
-    previous = _completed_upload(db, uid, path, "/News/adam/NewsCast.epub", reader_push._file_digest(path))
-    enqueue_sync_file(db, path, "NewsCast.epub", kind="crosspoint", save_path="/News/adam/NewsCast.epub", user_id=uid)
+    previous = _completed_upload(db, uid, path, "/News/alex/NewsCast.epub", reader_push._file_digest(path))
+    enqueue_sync_file(db, path, "NewsCast.epub", kind="crosspoint", save_path="/News/alex/NewsCast.epub", user_id=uid)
     deleted: list[str] = []
     uploaded: list[tuple] = []
     _online_reader(monkeypatch, names=set(), deleted=deleted, uploaded=uploaded)
@@ -508,7 +508,7 @@ def test_resend_after_reader_deleted_file_uploads_without_delete(tmp_path: Path,
     reader_push.flush_pending(db, user_id=uid)
 
     assert deleted == []
-    assert uploaded == [("NewsCast.epub", "/News/adam")]
+    assert uploaded == [("NewsCast.epub", "/News/alex")]
     db.refresh(previous)
     assert previous.removed_at is not None
 
@@ -519,13 +519,13 @@ def test_send_replaces_legacy_news_filename(tmp_path: Path, monkeypatch):
     path = tmp_path / "news-2026-11-01.epub"
     path.write_bytes(b"paper")
     digest = reader_push._file_digest(path)
-    previous = _completed_upload(db, uid, path, "/News/adam/NewsCast - 01-11-2026.epub", digest)
+    previous = _completed_upload(db, uid, path, "/News/alex/NewsCast - 01-11-2026.epub", digest)
     enqueue_sync_file(
         db,
         path,
         "NewsCast - 01-11-2026.epub",
         kind="crosspoint",
-        save_path="/News/adam/NewsCast - 01-11-2026.epub",
+        save_path="/News/alex/NewsCast - 01-11-2026.epub",
         user_id=uid,
     )
     deleted: list[str] = []
@@ -535,8 +535,8 @@ def test_send_replaces_legacy_news_filename(tmp_path: Path, monkeypatch):
     result = reader_push.flush_pending(db, user_id=uid)
 
     assert result["uploaded"] == 1 and result["skipped"] == 0
-    assert deleted == ["/News/adam/news-2026-11-01.epub"]
-    assert uploaded == [("NewsCast - 01-11-2026.epub", "/News/adam")]
+    assert deleted == ["/News/alex/news-2026-11-01.epub"]
+    assert uploaded == [("NewsCast - 01-11-2026.epub", "/News/alex")]
     db.refresh(previous)
     assert previous.removed_at is not None
 
@@ -588,12 +588,12 @@ def test_prune_removes_only_old_newscast_papers(tmp_path: Path, monkeypatch):
     for day in ("2026-09-29", "2026-09-28", "2026-09-27", "2026-09-24"):
         path = tmp_path / f"news-{day}.epub"
         path.write_bytes(day.encode())
-        _completed_upload(db, uid, path, f"/News/adam/NewsCast {day}.epub", "x")
+        _completed_upload(db, uid, path, f"/News/alex/NewsCast {day}.epub", "x")
     library_dir = tmp_path / "library" / "1"
     library_dir.mkdir(parents=True)
     old_send = library_dir / "news-2020-01-01.epub"
     old_send.write_bytes(b"send")
-    _completed_upload(db, uid, old_send, "/News/adam/news-2020-01-01.epub", "y")
+    _completed_upload(db, uid, old_send, "/News/alex/news-2020-01-01.epub", "y")
     deleted: list[str] = []
     monkeypatch.setattr(reader_push, "_http_delete", lambda host, device_path: deleted.append(device_path) or True)
 
@@ -603,8 +603,8 @@ def test_prune_removes_only_old_newscast_papers(tmp_path: Path, monkeypatch):
     user_settings.set_value(db, uid, "reader_keep_days", "3")
     assert reader_push.prune_reader_papers(db, "crosspoint.local", uid, today=today) == 1
     assert deleted == [
-        "/News/adam/NewsCast 2026-09-24.epub",
-        "/News/adam/news-2026-09-24.epub",
+        "/News/alex/NewsCast 2026-09-24.epub",
+        "/News/alex/news-2026-09-24.epub",
     ]
     removed = db.query(SyncTask).filter(SyncTask.removed_at.is_not(None)).all()
     assert [Path(task.file_path).name for task in removed] == ["news-2026-09-24.epub"]
@@ -665,11 +665,11 @@ def test_prune_caps_deletes_and_stops_when_reader_drops(tmp_path: Path, monkeypa
     for day in range(1, 16):
         path = tmp_path / f"news-2026-08-{day:02d}.epub"
         path.write_bytes(b"old")
-        _completed_upload(db, uid, path, f"/News/adam/old-{day}.epub", "x")
+        _completed_upload(db, uid, path, f"/News/alex/old-{day}.epub", "x")
     deleted: list[str] = []
     monkeypatch.setattr(reader_push, "_http_delete", lambda host, device_path: deleted.append(device_path) or True)
     assert reader_push.prune_reader_papers(db, "crosspoint.local", uid, today=date(2026, 9, 29)) == 10
-    assert deleted[0] == "/News/adam/old-1.epub"  # oldest first, under the name on the reader
+    assert deleted[0] == "/News/alex/old-1.epub"  # oldest first, under the name on the reader
 
     attempts: list[str] = []
     monkeypatch.setattr(reader_push, "_http_delete", lambda host, device_path: attempts.append(device_path) and False)

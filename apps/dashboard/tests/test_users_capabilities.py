@@ -14,7 +14,7 @@ CSRF = "csrf-xyz"
 EVENTTRAKR = {**app_by_id("eventtrakr"), "enabled": True}
 APPS = [{"id": "dashboard", "name": "Dashboard", "enabled": True, "capabilities": []}, EVENTTRAKR]
 PEOPLE = [
-    {"id": "p-admin", "username": "adam", "display_name": "Adam", "enabled": True, "is_admin": True,
+    {"id": "p-admin", "username": "alex", "display_name": "Alex", "enabled": True, "is_admin": True,
      "phone_alerts": True, "apps": ["dashboard", "eventtrakr"], "permissions": {}},
     {"id": "p-jo", "username": "jo", "display_name": "Jo", "enabled": True, "is_admin": False,
      "phone_alerts": False, "apps": ["dashboard", "eventtrakr"],
@@ -33,7 +33,7 @@ def client(monkeypatch):
             return {"users": PEOPLE}
         return {"ok": True}
 
-    admin = PlatformUser(user_id="p-admin", username="adam", display_name="Adam", is_admin=True,
+    admin = PlatformUser(user_id="p-admin", username="alex", display_name="Alex", is_admin=True,
                          apps=["dashboard"], session_id="s")
     monkeypatch.setattr(services, "current_user", lambda cookies: admin)
     monkeypatch.setattr(services, "auth_request", fake_auth)
@@ -96,7 +96,7 @@ def test_own_role_is_locked_and_no_self_disable_or_delete(client):
 
 def test_save_without_role_field_never_demotes(client):
     # Your own page: the locked role switch isn't submitted.
-    form = {"csrf_token": CSRF, "action": "save", "display_name": "Adam", "enabled": "1", "apps": ["dashboard"]}
+    form = {"csrf_token": CSRF, "action": "save", "display_name": "Alex", "enabled": "1", "apps": ["dashboard"]}
     client.post("/users/p-admin", data=form, headers={"Accept": "application/json"})
     body = client.calls[-1][2]
     assert "is_admin" not in body

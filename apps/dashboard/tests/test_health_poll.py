@@ -24,7 +24,7 @@ def _row(app_id, ok=True, unit="active", level="healthy"):
 
 @pytest.fixture
 def env(monkeypatch):
-    admin = PlatformUser(user_id="p-admin", username="adam", display_name="Adam", is_admin=True,
+    admin = PlatformUser(user_id="p-admin", username="alex", display_name="Alex", is_admin=True,
                          apps=["dashboard"], session_id="s")
     refreshes: list[float] = []
     state = {"snap": {"ready": True, "cards": [], "watch": {}}, "disabled": []}
@@ -112,8 +112,8 @@ def test_overview_page_has_live_region(env, monkeypatch):
     html = env["client"].get("/overview", headers={"x-forwarded-host": "stonepi.tail3d1e0b.ts.net"}).text
     line = html.split("data-health-host>", 1)[1].split("</p>", 1)[0]
     assert line.startswith("stonepi.tail3d1e0b.ts.net · StonePi 0.1.8.1")
-    html = env["client"].get("/overview", headers={"host": "192.168.0.225:8010"}).text
-    assert html.split("data-health-host>", 1)[1].startswith("192.168.0.225 · ")
+    html = env["client"].get("/overview", headers={"host": "192.168.1.20:8010"}).text
+    assert html.split("data-health-host>", 1)[1].startswith("192.168.1.20 · ")
 
 
 def test_service_action_triggers_fast_refresh(env, monkeypatch):

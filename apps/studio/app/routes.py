@@ -155,7 +155,7 @@ def _fileserve_public_base(request: Request) -> str:
 
 
 def _greeting_name(user) -> str:
-    """First word of the user's label ("Adam Stone" → "Adam") for friendly greetings."""
+    """First word of the user's label ("Alex Morgan" → "Alex") for friendly greetings."""
     label = ((user.display_name or user.username) if user else "").strip()
     return label.split()[0] if label else ""
 

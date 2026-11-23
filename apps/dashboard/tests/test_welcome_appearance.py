@@ -106,17 +106,17 @@ def test_app_colours_and_palettes_are_gone(env):
 def test_welcome_name_fallbacks():
     from types import SimpleNamespace
 
-    assert services.welcome_name(SimpleNamespace(display_name="Adam Stone", username="admin")) == "Adam Stone"
+    assert services.welcome_name(SimpleNamespace(display_name="Alex Morgan", username="admin")) == "Alex Morgan"
     assert services.welcome_name(SimpleNamespace(display_name="", username="admin")) == "admin"
-    assert services.welcome_name(SimpleNamespace(display_name="Admin", username="admin"), "Adam") == "Adam"
+    assert services.welcome_name(SimpleNamespace(display_name="Admin", username="admin"), "Alex") == "Alex"
 
 
 def test_welcome_form_saves_alias_and_home_uses_it(env):
     resp = env["client"].post(
-        "/settings/welcome", data={"csrf_token": CSRF, "welcome_mode": "hello", "display_name": "  Adam "}
+        "/settings/welcome", data={"csrf_token": CSRF, "welcome_mode": "hello", "display_name": "  Alex "}
     )
     assert resp.status_code == 303 and "msg=Welcome" in resp.headers["location"]
-    assert ("PATCH", "/api/me", {"display_name": "Adam"}) in env["calls"]
-    assert "Hello, Adam" in env["client"].get("/").text
+    assert ("PATCH", "/api/me", {"display_name": "Alex"}) in env["calls"]
+    assert "Hello, Alex" in env["client"].get("/").text
     html = env["client"].get("/settings?tab=general&panel=appearance").text
-    assert 'name="display_name"' in html and 'value="Adam"' in html
+    assert 'name="display_name"' in html and 'value="Alex"' in html

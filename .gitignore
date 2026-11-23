@@ -55,6 +55,9 @@ scripts/apply-*-on-pi.sh
 scripts/*-ux-overlay*
 scripts/cleanup-pi-tmp.*
 scripts/*-bootstrap-on-pi.sh
+# Personal dev tools (one-off previews, local smoke runs, asset reviews): drop them here instead
+# of naming each one. Scripts in this folder use parents[2] for the repo root.
+scripts/local/
 
 # Local scratch archives
 *.tar
