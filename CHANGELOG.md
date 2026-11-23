@@ -7,12 +7,31 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
 ### Added
 - **Pixel World (F19):** Dashboard `/world` paints the v1.2 town sprites (shared + plots + pieces);
   same `state.json`, kiosk token and Settings tab. Homepage surface gates the display token; mint
-  no longer puts the token in the URL. Car Thing Idle style still open.
+  no longer puts the token in the URL. **Car Thing Idle style + full-page widget** draw the town
+  live on the panel (compositor + Dashboard house state over loopback); Settings → Pixel World →
+  Car Thing is a real surface toggle; `stonepi_display` gains the `pixelworld` saver and widget.
+- **Homepage embed origins** (backlog U50): Settings → Pixel World lists the Homepage machine
+  origin(s) allowed to iframe `/world`; saving rewrites `/etc/nginx/snippets/stonepi-world-embed.conf` via
+  `stonepi-world-embed-helper` (nginx reload). Default allowlist is `'self'` only.
+- **FileServe** (backlog U44, U46–U48): configurable upload size (10–512 MB, default 100) synced
+  to nginx `/files/`; branded page login (Basic kept for non-browser clients); share a Hosted
+  Pages card with household users (Shared with me); Settings toggle to refuse access outside
+  the private LAN.
+- **Admin-set nginx values survive updates:** the FileServe upload limit and Pixel World embed
+  origins live in `/etc/nginx/snippets/` (`stonepi-fileserve-body.conf`,
+  `stonepi-world-embed.conf`), not the shipped tree. The installer seeds the defaults only when
+  missing and carries an older `/opt/stonepi/deploy/nginx/` value across once. Both helpers keep
+  the previous file if `nginx -t` rejects the new one.
+- **Ripple** (backlog U35): optional “When it happened” date on posts; feed and display labels
+  use it; newest/hero stays by when you posted.
 - **Car Thing IR remote** (backlog F24): a Flirc USB IR receiver plugged into the Pi, with its
   remote, drives the Car Thing panel and plays, pauses and changes the volume of Spotify and
   StonePi Radio, also while the panel sleeps. Map buttons in Notify → Displays → Car Thing →
   Remote. `stonepi_display`: Car Thing configs gain `remote.keys` (key, name, action). The Car
-  Thing udev rule also lets the panel service read the receiver.
+  Thing udev rule also lets the panel service read the receiver. **Hybrid focus on Music/Radio
+  players:** Left/Right keep changing pages until Up or Down highlights a control; then the
+  D-pad moves among on-screen controls by position; Back clears focus first (second Back
+  leaves). Home cards and lists are unchanged.
 - **Platform AI (`stonepi_ai`) and a shared local model server** (backlog F23). The Ollama
   provider can now sit behind a server or proxy that several jobs share:
   - **Optional server key:** `OLLAMA_API_KEY` in Settings → Vault → AI is sent as a bearer key
@@ -501,7 +520,7 @@ Platform: **0.5.0**
 - `deploy/install.sh` installs Playwright for Notify (it shares the Chromium download with EventTrakr and SportGuide); `scripts/run_dev.py` installs `stonepi_browser` into Notify's venv.
 
 ### Changed
-- **User apps in this cut** (from Adam's iPhone and desktop review): NewsCast 0.0.10 (smaller titles on phones, tap a card to open it), EventTrakr 0.0.9 (Agenda view toggles, price pill, category icons and colours), FileServe 0.0.9 (a viewer with Back for the iPhone home-screen app), SportGuide 0.0.9 (team badges on football cards). Each app's CHANGELOG has the details.
+- **User apps in this cut** (from an iPhone and desktop review): NewsCast 0.0.10 (smaller titles on phones, tap a card to open it), EventTrakr 0.0.9 (Agenda view toggles, price pill, category icons and colours), FileServe 0.0.9 (a viewer with Back for the iPhone home-screen app), SportGuide 0.0.9 (team badges on football cards). Each app's CHANGELOG has the details.
 - **Shared header: a divider between an app's own controls and the shared ones** (backlog U30). A thin line now sits before the bell, app switcher and avatar in every app, so search and Refresh no longer run into them, mostly noticeable on phones. It hides itself when nothing comes before the shared icons (Notify, Auth's status page).
 - `stonepi_auth.alerts.bell_panel` builds a bell panel from a status Notify computed itself, and `stonepi_contracts.app_status_from_body` turns a `/api/me/apps/{app}` body into bell state (used by `app_alerts_status` too). A panel's `bell_app` keys the browser's seen/cleared marks to the panel's data rather than the app showing it.
 

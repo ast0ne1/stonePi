@@ -130,6 +130,17 @@ fi
 printf 'running\n' > "$DATA/install-state"
 chmod 644 "$DATA/install-state"
 
+# Pre-snippet installs kept the admin's FileServe upload limit and Pixel World embed origins in
+# $DEST/deploy/nginx/, which the copy below overwrites. Carry them to /etc/nginx/snippets first
+# (once; the helpers write there from now on, and the snippet seeding later skips existing files).
+mkdir -p /etc/nginx/snippets
+for snippet in stonepi-fileserve-body.conf stonepi-world-embed.conf; do
+  if [[ ! -f "/etc/nginx/snippets/$snippet" && -f "$DEST/deploy/nginx/$snippet" ]]; then
+    install -m 644 "$DEST/deploy/nginx/$snippet" "/etc/nginx/snippets/$snippet"
+    sed -i 's/\r$//' "/etc/nginx/snippets/$snippet"
+  fi
+done
+
 if [[ "$SRC" != "$DEST" ]]; then
   rsync -a \
     --exclude '.venv' \
@@ -732,10 +743,23 @@ sed -i 's/\r$//' /usr/local/sbin/stonepi-update-helper  # a CRLF shebang (Window
 # instead of sudoers wildcards, which would match extra units and arguments.
 install -o root -g root -m 755 "$DEST/deploy/stonepi-service-helper.sh" /usr/local/sbin/stonepi-service-helper
 sed -i 's/\r$//' /usr/local/sbin/stonepi-service-helper  # a CRLF shebang (Windows copy) would not run
+install -o root -g root -m 755 "$DEST/deploy/stonepi-world-embed-helper.sh" /usr/local/sbin/stonepi-world-embed-helper
+sed -i 's/\r$//' /usr/local/sbin/stonepi-world-embed-helper  # a CRLF shebang (Windows copy) would not run
+install -o root -g root -m 755 "$DEST/deploy/stonepi-fileserve-upload-helper.sh" /usr/local/sbin/stonepi-fileserve-upload-helper
+sed -i 's/\r$//' /usr/local/sbin/stonepi-fileserve-upload-helper  # a CRLF shebang (Windows copy) would not run
 mkdir -p "$DATA/updates"
 chmod 700 "$DATA/updates"
 mkdir -p /etc/nginx/snippets
 install -m 644 "$DEST/deploy/nginx/stonepi-failover.conf" /etc/nginx/snippets/stonepi-failover.conf
+# Admin-set nginx values (FileServe upload limit U44, Pixel World embed origins U50) live in
+# snippets the root helpers rewrite. Seed the shipped default only when missing, so a reinstall
+# or update never resets them (the copy step above migrated any older /opt/stonepi value).
+for snippet in stonepi-fileserve-body.conf stonepi-world-embed.conf; do
+  if [[ ! -f "/etc/nginx/snippets/$snippet" ]]; then
+    install -m 644 "$DEST/deploy/nginx/$snippet" "/etc/nginx/snippets/$snippet"
+    sed -i 's/\r$//' "/etc/nginx/snippets/$snippet"
+  fi
+done
 # Recover (root) only trusts nginx's X-Real-IP / X-Forwarded-Host when the request also
 # carries this shared secret, so another local process can't forge a client IP to dodge
 # the per-IP login lockout. Token generated once (root 0600); the snippet nginx includes in
@@ -934,6 +958,7 @@ stonepi-dash ALL=(root) NOPASSWD: /usr/local/sbin/stonepi-hostname
 stonepi-dash ALL=(root) NOPASSWD: /usr/local/sbin/stonepi-backup-helper
 stonepi-dash ALL=(root) NOPASSWD: /usr/local/sbin/stonepi-tailscale-acl
 stonepi-dash ALL=(root) NOPASSWD: /usr/local/sbin/stonepi-update-helper
+stonepi-dash ALL=(root) NOPASSWD: /usr/local/sbin/stonepi-world-embed-helper
 EOF
 chmod 440 /etc/sudoers.d/.stonepi-dash.new
 if command -v visudo >/dev/null 2>&1 && ! visudo -cf /etc/sudoers.d/.stonepi-dash.new >/dev/null 2>&1; then
@@ -1009,6 +1034,36 @@ chmod 440 /etc/sudoers.d/stonepi-library
 if command -v visudo >/dev/null 2>&1 && ! visudo -cf /etc/sudoers.d/stonepi-library >/dev/null 2>&1; then
   echo "WARN: /etc/sudoers.d/stonepi-library failed visudo check, removing it." >&2
   rm -f /etc/sudoers.d/stonepi-library
+fi
+
+# FileServe: upload body limit → nginx /files/ (U44). FileServe serves uploaded content, so its
+# sudo is pinned to "apply <2-3 digits>" (sudo 1.9.10+ regex args; the helper re-checks the
+# range). Older sudo would accept the regex line in visudo but match it as literal text (and
+# never allow the call), so the version decides: older sudo gets "apply *" — the helper still
+# refuses anything but exactly one integer from 10 to 512.
+sudo_has_regex_args() {
+  local v major minor patch
+  v="$(sudo -V 2>/dev/null | sed -n 's/^Sudo version \([0-9][0-9.]*\).*/\1/p' | head -n1)"
+  IFS=. read -r major minor patch <<<"${v:-0.0.0}"
+  major=$((10#${major:-0})); minor=$((10#${minor:-0})); patch=$((10#${patch:-0}))
+  (( major > 1 || (major == 1 && (minor > 9 || (minor == 9 && patch >= 10))) ))
+}
+write_files_sudoers() {
+  printf '%s\n' "$1" > /etc/sudoers.d/.stonepi-files.new
+  chmod 440 /etc/sudoers.d/.stonepi-files.new
+  if command -v visudo >/dev/null 2>&1 && ! visudo -cf /etc/sudoers.d/.stonepi-files.new >/dev/null 2>&1; then
+    rm -f /etc/sudoers.d/.stonepi-files.new
+    return 1
+  fi
+  mv -f /etc/sudoers.d/.stonepi-files.new /etc/sudoers.d/stonepi-files
+}
+files_rule_regex='stonepi-files ALL=(root) NOPASSWD: /usr/local/sbin/stonepi-fileserve-upload-helper ^apply [0-9]{2,3}$'
+files_rule_plain='stonepi-files ALL=(root) NOPASSWD: /usr/local/sbin/stonepi-fileserve-upload-helper apply *'
+if sudo_has_regex_args && write_files_sudoers "$files_rule_regex"; then
+  :
+elif ! write_files_sudoers "$files_rule_plain"; then
+  echo "WARN: /etc/sudoers.d/stonepi-files failed visudo check, removing it." >&2
+  rm -f /etc/sudoers.d/stonepi-files
 fi
 
 systemctl daemon-reload
