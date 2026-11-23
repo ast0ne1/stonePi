@@ -774,6 +774,47 @@ button:focus { outline: none; }
   100% { transform: scale(1); }
 }
 
+/* Pixel World: live town canvas (Idle + full-page widget). Letterboxed when under the strip.
+   Font lives under static/world/ — /static/fonts is the brand mount (Sora/Plex only). */
+@font-face {
+  font-family: "Pixelify Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("../world/pixelify-sans-latin-700-normal.woff2") format("woff2");
+}
+/* Scene night bg rgb(16,14,30) — must match world-scene.json / compositor fill. */
+.saver-pixelworld { background: rgb(16, 14, 30); }
+.saver-pixelworld canvas { position: absolute; left: 0; top: 0; width: 800px; height: 480px; image-rendering: pixelated; }
+.pw-title {
+  position: absolute; left: 0; right: 0; top: 16px;
+  z-index: 2;
+  margin: 0; padding: 0 24px 12px;
+  text-align: center;
+  font-family: "Pixelify Sans", cursive;
+  font-weight: 700;
+  font-size: 34px;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  color: #ECEAE6;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+/* Keep the saver clock above the town (and clear of any residual strip). */
+.saver-pixelworld .sv-t { z-index: 3; }
+.pw-off {
+  position: absolute; left: 0; right: 0; top: 50%; margin-top: -0.6em;
+  text-align: center; color: #C4A574; font: 600 18px var(--font-ui, sans-serif);
+  pointer-events: none;
+}
+.lay-pixelworld { flex: 1; min-height: 0; position: relative; }
+.lay-pixelworld .col { display: block; height: 100%; }
+.w-pixelworld {
+  position: relative; width: 100%; height: 100%; min-height: 412px; overflow: hidden; background: rgb(16, 14, 30);
+}
+.home-full .w-pixelworld, .w-pixelworld-full { min-height: 0; height: 100%; }
+.w-pixelworld canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
 /* Matrix: the rain is a canvas; its time (.sv-t) sits on a dark backing so it reads over it. */
 .saver-matrix { background: #000; }
 .saver-matrix canvas { position: absolute; left: 0; top: 0; width: 800px; height: 480px; }

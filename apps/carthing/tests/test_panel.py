@@ -595,11 +595,25 @@ def test_panel_js_keeps_dial_press_on_now_playing():
 
 def test_panel_js_keeps_the_strip_away_on_now_playing():
     # Taps and dial turns bring an auto-hidden strip back, except on Now Playing, the full-screen
-    # Radio player (screen or full-page widget) and full web pages.
+    # Radio player (screen or full-page widget), full web pages and Pixel World.
     js = (Path(routes.__file__).parent / "static" / "js" / "panel.js").read_text(encoding="utf-8")
-    assert """if (view.querySelector('[data-screen="music"], [data-np-full], .lay-web, [data-radio-screen], .lay-radio, .lay-np')) return;""" in js
+    assert """if (view.querySelector('[data-screen="music"], [data-np-full], .lay-web, .lay-pixelworld, [data-radio-screen], .lay-radio, .lay-np')) return;""" in js
     # onInput, the IR remote's remoteInput and pointerdown; load and wake still call showStrip
     assert js.count("stripOnInput();") == 3
+
+
+def test_panel_js_remote_hybrid_focus_on_players():
+    # Music/Radio: Up/Down arm chrome; Left/Right move focus while armed; Back clears first.
+    # Smoke: Music → Down → Right stays on player → Back → Right changes page.
+    js = (Path(routes.__file__).parent / "static" / "js" / "panel.js").read_text(encoding="utf-8")
+    assert "var chromeFocus = false;" in js
+    assert "function playerChrome()" in js
+    assert "function moveDir(dx, dy)" in js
+    assert "function armChromeFocus()" in js
+    assert "function clearChromeFocus()" in js
+    assert 'if (action === "back" && chromeFocus) return clearChromeFocus();' in js
+    assert 'if (action === "next_page" && chromeFocus) return moveDir(1, 0);' in js
+    assert 'if (action === "prev_page" && chromeFocus) return moveDir(-1, 0);' in js
 
 
 def test_panel_js_skin_clock_follows_the_pi():

@@ -177,6 +177,9 @@
   var stack = [];
   var current = pageUrl(pageIndex);
   var focusIndex = 0;
+  // IR remote hybrid (Music/Radio players): Left/Right change pages until Up/Down arms
+  // chrome focus; then all four arrows move among controls; Back clears focus first.
+  var chromeFocus = false;
   var pinDigits = "";
   var loading = false;
 
@@ -191,6 +194,58 @@
     focusIndex = (i + items.length) % items.length;
     for (var j = 0; j < items.length; j++) items[j].classList.toggle("is-focus", j === focusIndex);
     items[focusIndex].scrollIntoView({ block: "nearest" });
+    if (playerChrome()) chromeFocus = true;
+  }
+  function clearChromeFocus() {
+    chromeFocus = false;
+    focusIndex = 0;
+    var items = focusables();
+    for (var j = 0; j < items.length; j++) items[j].classList.remove("is-focus");
+    var sheet = view.querySelector("[data-np-sheet]");
+    if (sheet && !sheet.hidden) sheet.hidden = true;
+  }
+  // Full Music / Radio players (dedicated screen or full-page widget), not lists / launcher.
+  function playerChrome() {
+    var kind = screenKind();
+    if (kind === "music" || kind === "radio") return true;
+    if (kind === "home" && view.querySelector("[data-np-full], [data-radio-screen], .lay-radio, .lay-np")) return true;
+    return false;
+  }
+  function armChromeFocus() {
+    var items = focusables();
+    if (!items.length) return;
+    var i = 0;
+    for (var j = 0; j < items.length; j++) {
+      var el = items[j];
+      if (el.getAttribute("data-music") === "play_pause" || el.getAttribute("data-radio-cmd") === "play_pause") {
+        i = j;
+        break;
+      }
+    }
+    setFocus(i);
+  }
+  // Move focus by on-screen position (Music CSS reorders buttons; DOM order is wrong).
+  function moveDir(dx, dy) {
+    var items = focusables();
+    if (!items.length) return;
+    if (!chromeFocus) { armChromeFocus(); return; }
+    var cur = items[focusIndex] || items[0];
+    var cr = cur.getBoundingClientRect();
+    var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
+    var best = -1, bestScore = Infinity;
+    for (var i = 0; i < items.length; i++) {
+      if (i === focusIndex) continue;
+      var r = items[i].getBoundingClientRect();
+      var x = r.left + r.width / 2, y = r.top + r.height / 2;
+      var ox = x - cx, oy = y - cy;
+      if (dx && ox * dx <= 0) continue;
+      if (dy && oy * dy <= 0) continue;
+      var along = dx ? ox * dx : oy * dy;
+      var across = dx ? Math.abs(oy) : Math.abs(ox);
+      var score = along + across * 2;
+      if (score < bestScore) { bestScore = score; best = i; }
+    }
+    if (best >= 0) setFocus(best);
   }
   function screenKind() {
     var s = view.querySelector("[data-screen]");
@@ -204,6 +259,8 @@
   // quiet: a background refresh (new feed data, link back), which leaves an auto-hidden strip hidden.
   function load(url, push, focus, quiet) {
     loading = true;
+    var keepChrome = !!(quiet && url === current && chromeFocus);
+    var keepFocus = keepChrome ? focusIndex : (focus || 0);
     return fetch(url, { credentials: "same-origin" }).then(function (r) {
       if (r.status === 403) { location.reload(); return null; }
       return r.ok ? r.text() : null;
@@ -215,9 +272,16 @@
       current = url;
       view.innerHTML = html;
       pinDigits = "";
-      setFocus(focus || 0);
+      if (playerChrome()) {
+        if (keepChrome) setFocus(keepFocus);
+        else clearChromeFocus();
+      } else {
+        chromeFocus = false;
+        setFocus(typeof focus === "number" ? focus : 0);
+      }
       paintTime(true);
       npLook(null);
+      mountPixelWorld();
       if (screenKind() === "restarting") rsWatch();
       var strip = stripWasHidden && view.querySelector("[data-strip-auto]");
       if (strip) strip.classList.add("is-hidden");
@@ -242,7 +306,7 @@
   // there shows it). Bringing it back on pointerdown pushes the page down under the finger,
   // so the first tap on a Radio button landed on whatever moved there instead.
   function stripOnInput() {
-    if (view.querySelector('[data-screen="music"], [data-np-full], .lay-web, [data-radio-screen], .lay-radio, .lay-np')) return;
+    if (view.querySelector('[data-screen="music"], [data-np-full], .lay-web, .lay-pixelworld, [data-radio-screen], .lay-radio, .lay-np')) return;
     showStrip();
   }
   // Home = the page you were on; the "home" action goes to page 1.
@@ -427,6 +491,22 @@
     if (action.indexOf("page:") === 0) {
       var n = +action.slice(5);
       return n >= 1 && n <= pageCount ? goPage(n - 1) : undefined;
+    }
+    // Music/Radio players: hybrid remote — Up/Down arm chrome; then arrows move spatially;
+    // Left/Right stay as pages until armed; Back clears focus before leaving.
+    if (playerChrome()) {
+      if (action === "back" && chromeFocus) return clearChromeFocus();
+      if (action === "select") return chromeFocus ? select() : undefined;
+      if (action === "next") {
+        if (!chromeFocus) return armChromeFocus();
+        return moveDir(0, 1);
+      }
+      if (action === "prev") {
+        if (!chromeFocus) return armChromeFocus();
+        return moveDir(0, -1);
+      }
+      if (action === "next_page" && chromeFocus) return moveDir(1, 0);
+      if (action === "prev_page" && chromeFocus) return moveDir(-1, 0);
     }
     switch (action) {
       case "home": return goPage(0);
@@ -1807,9 +1887,40 @@
     };
   }
 
+  function pixelworldSaver(el) {
+    var canvas = el.querySelector("[data-pw]");
+    var offEl = el.querySelector("[data-pw-off]");
+    var hasTitle = !!el.querySelector(".pw-title");
+    var town = null;
+    try {
+      if (window.StonePiWorld && canvas) {
+        town = window.StonePiWorld.create({
+          canvas: canvas,
+          offEl: offEl,
+          stage: el,
+          autoLoop: false,
+          showStrip: false, // status bar would cut through the saver clock
+          insetTop: hasTitle ? 36 : 0, // shift town down under the title; still full-bleed
+          stateUrl: "world/state",
+          assetBase: "static/world/",
+          sceneUrl: "static/js/world-scene.json"
+        });
+      }
+    } catch (err) {
+      town = null;
+      if (offEl) { offEl.hidden = false; offEl.textContent = "Pixel World unavailable"; }
+    }
+    return {
+      frame: function () { if (town) town.tickFrame(); },
+      recolor: svNoop,
+      destroy: function () { if (town) { town.destroy(); town = null; } }
+    };
+  }
+
   var SAVERS = {
     logo: logoSaver, matrix: matrixSaver, pipes: pipesSaver,
-    starfield: starfieldSaver, mystify: mystifySaver, flowerbox: flowerboxSaver, maze: mazeSaver
+    starfield: starfieldSaver, mystify: mystifySaver, flowerbox: flowerboxSaver, maze: mazeSaver,
+    pixelworld: pixelworldSaver
   };
   function startAnim() {
     stopAnim();
@@ -1820,9 +1931,35 @@
     runAnim();
   }
   function stopAnim() {
+    if (anim && anim.destroy) anim.destroy();
     anim = null;
     clearTimeout(animTimer);
     animTimer = null;
+  }
+
+  // Full-page Pixel World widget: own RAF loop while the page is on screen.
+  var pageTown = null;
+  function mountPixelWorld() {
+    if (pageTown) { pageTown.destroy(); pageTown = null; }
+    var root = view.querySelector("[data-pw-town]");
+    if (!root || !window.StonePiWorld) return;
+    var canvas = root.querySelector("[data-pw]");
+    if (!canvas) return;
+    try {
+      pageTown = window.StonePiWorld.create({
+        canvas: canvas,
+        offEl: root.querySelector("[data-pw-off]"),
+        stage: root,
+        autoLoop: true,
+        stateUrl: "world/state",
+        assetBase: "static/world/",
+        sceneUrl: "static/js/world-scene.json"
+      });
+    } catch (err) {
+      pageTown = null;
+      var off = root.querySelector("[data-pw-off]");
+      if (off) { off.hidden = false; off.textContent = "Pixel World unavailable"; }
+    }
   }
   // Runs while a style is on screen, the screen is lit and the page is visible.
   function runAnim() {
@@ -1845,6 +1982,8 @@
     mode = "saver";
     // Never leave a PIN pad or restart prompt up behind the screensaver.
     if (screenKind() === "restart" || screenKind() === "restarting") goHome();
+    // Pause the page widget town so Idle does not run two compositors.
+    if (pageTown) pageTown.stop();
     return fetch("v/saver", { credentials: "same-origin" }).then(function (r) {
       if (r.status === 403) { location.reload(); return null; }
       return r.ok ? r.text() : null;
@@ -1890,6 +2029,7 @@
     stopAnim();
     saver.hidden = true;
     view.hidden = false;
+    if (pageTown) pageTown.start();
     paintTime(true);
     showStrip();
     applyLevel(true);
@@ -2256,6 +2396,7 @@
 
   setFocus(0);
   paintTime(true);
+  mountPixelWorld(); // first page is in the shell, not through load()
   showStrip(); // the first page comes with the shell, not through load()
   applyLevel(true);
   tick();

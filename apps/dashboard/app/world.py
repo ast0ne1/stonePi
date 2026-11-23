@@ -12,12 +12,16 @@ import hashlib
 import hmac
 import json
 import logging
+import os
+import re
 import secrets
+import subprocess
 import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from stonepi_auth import APP_CATALOG, LAUNCHER_APP_IDS, app_by_id
@@ -73,12 +77,17 @@ _DEFAULTS: dict[str, Any] = {
     "enabled": True,
     "reduced_motion": False,
     "surfaces": {"homepage": True, "carthing": False},
+    "embed_origins": [],
     "token_hash": "",
     "owner_user_id": "",
     "owner_username": "",
     "owner_apps": [],
     "token_minted_at": "",
 }
+
+EMBED_HELPER = Path("/usr/local/sbin/stonepi-world-embed-helper")
+# http://host or https://host:port — no path (matches the helper).
+_ORIGIN_RE = re.compile(r"^https?://[A-Za-z0-9._-]+(?::[0-9]{1,5})?$")
 
 _lock = threading.RLock()
 _settings: dict[str, Any] | None = None
@@ -162,6 +171,47 @@ def token_ok(token: str, token_hash: str) -> bool:
     return hmac.compare_digest(hash_token(token), token_hash)
 
 
+def normalize_embed_origins(value: Any) -> list[str]:
+    """Parse a list or newline/space-separated string into unique valid origins."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        parts = re.split(r"[\s,]+", value.strip())
+    elif isinstance(value, (list, tuple)):
+        parts = [str(v) for v in value]
+    else:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in parts:
+        origin = str(raw or "").strip().rstrip("/")
+        if not origin:
+            continue
+        try:
+            parsed = urlparse(origin)
+        except ValueError:
+            continue
+        if parsed.scheme not in ("http", "https") or not parsed.netloc or parsed.path not in ("", "/"):
+            continue
+        if parsed.query or parsed.fragment:
+            continue
+        # Rebuild without path/query/fragment; keep host:port only.
+        host = parsed.hostname or ""
+        if not host:
+            continue
+        if parsed.port:
+            rebuilt = f"{parsed.scheme}://{host}:{parsed.port}"
+        else:
+            rebuilt = f"{parsed.scheme}://{host}"
+        if not _ORIGIN_RE.match(rebuilt):
+            continue
+        if rebuilt in seen:
+            continue
+        seen.add(rebuilt)
+        out.append(rebuilt)
+    return out
+
+
 def _normalize(raw: dict[str, Any] | None) -> dict[str, Any]:
     data = dict(_DEFAULTS)
     if not isinstance(raw, dict):
@@ -173,6 +223,7 @@ def _normalize(raw: dict[str, Any] | None) -> dict[str, Any]:
         "homepage": bool(surfaces.get("homepage", True)),
         "carthing": bool(surfaces.get("carthing", False)),
     }
+    data["embed_origins"] = normalize_embed_origins(raw.get("embed_origins"))
     data["token_hash"] = str(raw.get("token_hash") or "")
     data["owner_user_id"] = str(raw.get("owner_user_id") or "")
     data["owner_username"] = str(raw.get("owner_username") or "")
@@ -212,6 +263,8 @@ def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
                 "homepage": bool(patch["surfaces"].get("homepage", current["surfaces"]["homepage"])),
                 "carthing": bool(patch["surfaces"].get("carthing", current["surfaces"]["carthing"])),
             }
+        if "embed_origins" in patch:
+            current["embed_origins"] = normalize_embed_origins(patch["embed_origins"])
         for key in ("token_hash", "owner_user_id", "owner_username", "token_minted_at"):
             if key in patch:
                 current[key] = str(patch[key] or "")
@@ -265,14 +318,46 @@ def kiosk_surface_allowed(settings: dict[str, Any] | None = None) -> bool:
 
 def settings_public(settings: dict[str, Any] | None = None) -> dict[str, Any]:
     data = settings or load_settings()
+    origins = list(data.get("embed_origins") or [])
     return {
         "enabled": bool(data.get("enabled")),
         "reduced_motion": bool(data.get("reduced_motion")),
         "surfaces": dict(data.get("surfaces") or {}),
+        "embed_origins": origins,
+        "embed_origins_text": "\n".join(origins),
         "has_token": bool(data.get("token_hash")),
         "owner_username": str(data.get("owner_username") or ""),
         "token_minted_at": str(data.get("token_minted_at") or ""),
     }
+
+
+def embed_helper_available() -> bool:
+    return EMBED_HELPER.is_file() and os.access(EMBED_HELPER, os.X_OK)
+
+
+def apply_embed_origins(origins: list[str] | None = None) -> tuple[bool, str]:
+    """Write nginx frame-ancestors via the root helper. No-op on Windows run-dev."""
+    cleaned = normalize_embed_origins(origins if origins is not None else load_settings().get("embed_origins"))
+    if not embed_helper_available():
+        if Path("/opt/stonepi").is_dir():
+            return False, "World embed helper is not installed on this Pi. Re-run the overlay or install."
+        return True, "saved (nginx helper not on this machine)"
+    try:
+        result = subprocess.run(
+            ["sudo", "-n", str(EMBED_HELPER), "apply", *cleaned],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.warning("world embed helper failed: %s", exc)
+        return False, "Could not update the Homepage embed allowlist on nginx."
+    if result.returncode != 0:
+        err = (result.stderr or result.stdout or "").strip() or f"exit {result.returncode}"
+        logger.warning("world embed helper exit %s: %s", result.returncode, err)
+        return False, err[:200]
+    return True, "Homepage embed allowlist updated"
 
 
 # ── Fetch + map ───────────────────────────────────────────────────────────────
@@ -656,6 +741,32 @@ def request_refresh() -> None:
     _wake.set()
 
 
+def _off_payload(*, kiosk: bool = False) -> dict[str, Any]:
+    settings = load_settings()
+    return {
+        "ok": True,
+        "enabled": False,
+        "kiosk": kiosk,
+        "reduced_motion": bool(settings.get("reduced_motion")),
+        "summary": "Pixel World is off",
+        "updated": _now_iso(),
+        "plots": [],
+    }
+
+
+def build_state_for_carthing() -> dict[str, Any]:
+    """House view for the Car Thing panel (Idle + full-page widget) over loopback."""
+    settings = load_settings()
+    surfaces = settings.get("surfaces") if isinstance(settings.get("surfaces"), dict) else {}
+    if not settings.get("enabled") or not surfaces.get("carthing", False):
+        return _off_payload(kiosk=True)
+    return build_state_for_viewer(
+        allowed_apps=set(LAUNCHER_APP_IDS),
+        is_admin=True,
+        kiosk=True,
+    )
+
+
 def build_state_for_viewer(
     *,
     allowed_apps: set[str] | None,
@@ -665,15 +776,7 @@ def build_state_for_viewer(
     """Filter the cached town for one viewer (session or kiosk token owner)."""
     settings = load_settings()
     if not settings.get("enabled"):
-        return {
-            "ok": True,
-            "enabled": False,
-            "kiosk": kiosk,
-            "reduced_motion": bool(settings.get("reduced_motion")),
-            "summary": "Pixel World is off",
-            "updated": _now_iso(),
-            "plots": [],
-        }
+        return _off_payload(kiosk=kiosk)
 
     cache = refresh_cache()
     plots_out: list[dict[str, Any]] = []

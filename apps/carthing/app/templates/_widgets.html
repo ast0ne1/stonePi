@@ -266,6 +266,14 @@
 </div>
 {%- endmacro %}
 
+{#- Full-page Pixel World (F19): live town; panel.js mounts StonePiWorld on [data-pw-town]. -#}
+{% macro pixelworld_widget(w) -%}
+<div class="w-pixelworld{% if w.edge %} w-pixelworld-full{% endif %}" data-pw-town>
+  <canvas width="800" height="480" data-pw></canvas>
+  <p class="pw-off" data-pw-off hidden>Pixel World is off</p>
+</div>
+{%- endmacro %}
+
 {#- Full page, each player in the other's look (Look → Music / Radio → "plays in"):
     Spotify in the Radio player's theme (its buttons drive Spotify), Radio in Now Playing. -#}
 {% macro music_skin_widget(w) -%}
@@ -306,6 +314,7 @@
 {% elif w.kind == "music" %}{{ music_widget(w) }}
 {% elif w.kind == "radio" %}{{ radio_widget(w) }}
 {% elif w.kind == "audio" %}{{ audio_widget(w) }}
+{% elif w.kind == "pixelworld" %}{{ pixelworld_widget(w) }}
 {% elif w.kind == "music_skin" %}{{ music_skin_widget(w) }}
 {% elif w.kind == "radio_np" %}{{ radio_np_widget(w) }}
 {% elif w.kind == "time" %}{{ time_widget(w, config) }}

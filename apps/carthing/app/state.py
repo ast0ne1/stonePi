@@ -506,6 +506,40 @@ def unit_details(unit: str) -> dict:
     return data if isinstance(data, dict) else {"ok": False, "message": "Unexpected answer from Dashboard."}
 
 
+def world_state() -> dict:
+    """Pixel World house view from Dashboard over loopback (Idle + full-page widget)."""
+    from stonepi_auth.internal import sign_internal_v2
+
+    secret = session_secret()
+    if not secret:
+        return {
+            "ok": False,
+            "enabled": False,
+            "summary": "Pixel World is off",
+            "plots": [],
+            "reduced_motion": False,
+        }
+    path = "/api/internal/world/state"
+    try:
+        response = _client.get(
+            f"{env.dashboard_url.rstrip('/')}{path}",
+            headers=sign_internal_v2(secret, "GET", path, b""),
+            timeout=6.0,
+        )
+        data = response.json() if response.status_code == 200 else None
+    except Exception:  # noqa: BLE001
+        data = None
+    if isinstance(data, dict) and data.get("ok") is not False:
+        return data
+    return {
+        "ok": False,
+        "enabled": False,
+        "summary": "Could not load the town",
+        "plots": [],
+        "reduced_motion": False,
+    }
+
+
 class PinGuard:
     """Wrong-PIN counter with lockout. In memory: a restart of the service resets it."""
 

@@ -303,6 +303,7 @@ def test_screensaver_style_defaults_and_old_configs():
                    "time_pos": "center", "time_size": "xl"},
         "pipes": {"speed": "normal", "joints": "mixed", "time": False},
         "web": {"page_id": "", "refresh_min": 2, "time": False},
+        "pixelworld": {"time": False, "title": False},
         "starfield": {"speed": "normal", "density": "normal", "color": False, "time": False},
         "mystify": {"speed": "normal", "shapes": 2, "trail": "normal", "time": False},
         "flowerbox": {"speed": "normal", "colors": "checker", "time": False},
@@ -422,12 +423,26 @@ def test_audio_launcher_is_full_page_only():
     assert carthing.page_layout(cfg["pages"][0]["widgets"])["kind"] == "full"
 
 
+def test_pixelworld_is_full_page_only():
+    assert "pixelworld" in carthing.WIDGET_IDS
+    assert "pixelworld" in carthing.SAVER_STYLE_IDS
+    entry = next(w for w in carthing.WIDGETS if w["id"] == "pixelworld")
+    assert entry.get("sizes") == ["full"]
+    cfg = carthing.normalize_config({"pages": [{"widgets": [{"id": "pixelworld", "size": "small"}]}]})
+    assert cfg["pages"][0]["widgets"] == [{"id": "pixelworld", "size": "full"}]
+    saver = next(s for s in carthing.SAVER_STYLES if s["id"] == "pixelworld")
+    assert saver["group"] == "info"
+    assert carthing.SAVER_DEFAULTS["pixelworld"]["title"] is False
+    titled = carthing.normalize_config({"idle": {"saver": {"style": "pixelworld", "pixelworld": {"title": True}}}})
+    assert titled["idle"]["saver"]["pixelworld"]["title"] is True
+
+
 def test_music_expiry_six_months_states_and_override(tmp_path):
     from datetime import date
 
     carthing.configure_carthing(tmp_path)
     assert carthing.music_expiry() is None
-    carthing.save_music_account("Adam", "u1")
+    carthing.save_music_account("Alex", "u1")
     account = {**carthing.music_account(), "connected_at": "2026-08-31T09:00:00+00:00"}
     ex = carthing.music_expiry(account, today=date(2026, 10, 21))
     assert ex["expires_on"] == "2027-02-28" and ex["state"] == "ok" and not ex["set_by_admin"]
@@ -446,7 +461,7 @@ def test_music_expiry_six_months_states_and_override(tmp_path):
     assert carthing.music_account()["expires_on"] is None
 
     carthing.set_music_expiry("2027-05-01")
-    carthing.save_music_account("Adam", "u1")  # reconnecting starts a fresh 6 months
+    carthing.save_music_account("Alex", "u1")  # reconnecting starts a fresh 6 months
     assert carthing.music_account()["expires_on"] is None
 
 

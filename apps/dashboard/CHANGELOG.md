@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+- **Homepage embed origin(s)** on Settings → Pixel World (backlog U50). One origin per line
+  (`http://host:port`); saving writes nginx `frame-ancestors` via `stonepi-world-embed-helper`
+  and reloads nginx on the Pi. Empty = this Pi only (`'self'`).
+- **Car Thing surface + internal town state** (F19): Settings → Pixel World → **Car Thing** is a
+  real toggle; signed `GET /api/internal/world/state` returns the house view for the panel Idle
+  style and full-page widget (honours enabled + `surfaces.carthing`). Saving only rewrites nginx
+  when Homepage embed origins change, so enabling Car Thing does not depend on the embed helper.
+
 ### Changed
 - **Settings → View options:** **Show World in the nav** (per browser). Off hides the World item
   from the bar; `/world` and the Homepage kiosk still work.
@@ -17,7 +26,7 @@
   token (Homepage iframe); **Settings → Pixel World** for on/off, reduced motion, surfaces and
   mint/revoke token. Assets under `static/world/`. Slot pieces use numeric frame indices from the
   brief; Homepage surface off refuses the kiosk token; minted tokens are shown once on Settings
-  (not in the redirect URL) and the kiosk cookie sets `Secure` on HTTPS. Car Thing Idle still later.
+  (not in the redirect URL) and the kiosk cookie sets `Secure` on HTTPS.
 - **Settings → AI → Ollama: Trusted certificate** for an `https://` server with its own CA or a
   self-signed certificate: **Fetch from server** reads the server's published `/cert.pem` (else the
   certificate it presents), checks it verifies the server, and shows its SHA-256 fingerprint to

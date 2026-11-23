@@ -176,8 +176,8 @@ def _widget(widget: dict, config: dict | None = None, web_names: dict[str, str] 
             "every_s": WEB_WIDGET_EVERY_S,
             "size_key": "page" if full_h else "widget",  # the whole screen when there's no strip
         }
-    if wid in ("clock", "weather", "time", "audio"):
-        return {**view, "kind": wid}
+    if wid in ("clock", "weather", "time", "audio", "pixelworld"):
+        return {**view, "kind": wid, "edge": wid == "pixelworld" and full_h}
     if wid == "music":
         np = _np(NP_AGE["widget"])
         cfg = config or carthing.default_config()
@@ -243,6 +243,8 @@ def _page_view(caller: Caller, index: int) -> dict[str, Any]:
         kind = "web"  # edge to edge under the strip
     elif kind == "full" and cols and cols[0] and cols[0][0].get("kind") == "audio":
         kind = "audio"  # Spotify / Radio launcher edge to edge under the strip
+    elif kind == "full" and cols and cols[0] and cols[0][0].get("kind") == "pixelworld":
+        kind = "pixelworld"  # live town edge to edge under the strip
     elif kind == "full" and cols and cols[0] and cols[0][0].get("edge") and cols[0][0].get("kind") in ("radio", "music_skin"):
         kind = "radio"  # Radio player edge to edge (Radio, or Spotify in Radio's theme)
     elif kind == "full" and cols and cols[0] and cols[0][0].get("edge"):
@@ -483,6 +485,15 @@ def _service_view(item: dict, details: dict) -> dict[str, Any]:
         out["logs"] = [line for line in details.get("logs") or [] if isinstance(line, dict)][-4:]
         out["failed"] = details.get("state") == "failed" or details.get("result") not in ("", "success")
     return out
+
+
+@router.get("/world/state")
+def world_state_api(request: Request):
+    """Device-only Pixel World state (Dashboard house view over loopback)."""
+    caller = _caller(request)
+    if not caller.ok:
+        return JSONResponse({"ok": False, "enabled": False, "summary": "Not allowed", "plots": []}, status_code=403)
+    return state.world_state()
 
 
 @router.get("/unit-state")

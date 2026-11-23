@@ -28,8 +28,8 @@ def tmp_world(monkeypatch, tmp_path):
 def admin_client(monkeypatch, tmp_world):
     admin = PlatformUser(
         user_id="u-admin",
-        username="adam",
-        display_name="Adam",
+        username="alex",
+        display_name="Alex",
         is_admin=True,
         apps=["dashboard", "newscast", "ripple", "radio"],
         session_id="s",
@@ -130,7 +130,7 @@ def test_state_json_session(admin_client):
 
 
 def test_kiosk_token_accept_and_reject(admin_client, tmp_world, monkeypatch):
-    token, _ = world.mint_token(user_id="u-admin", username="adam", apps=["newscast", "radio"])
+    token, _ = world.mint_token(user_id="u-admin", username="alex", apps=["newscast", "radio"])
     world.take_mint_flash()  # consume so Settings tests stay isolated
     monkeypatch.setattr(world, "kiosk_allowed_apps", lambda uid: {"newscast", "radio"})
     bad = admin_client.get("/world/state.json", params={"display": "bad-token"})
@@ -148,7 +148,7 @@ def test_kiosk_token_accept_and_reject(admin_client, tmp_world, monkeypatch):
 
 
 def test_kiosk_blocked_when_homepage_surface_off(admin_client, tmp_world, monkeypatch):
-    token, _ = world.mint_token(user_id="u-admin", username="adam", apps=["newscast"])
+    token, _ = world.mint_token(user_id="u-admin", username="alex", apps=["newscast"])
     world.take_mint_flash()
     world.save_settings({"surfaces": {"homepage": False, "carthing": False}})
     monkeypatch.setattr(world, "kiosk_allowed_apps", lambda uid: {"newscast"})
@@ -161,7 +161,23 @@ def test_kiosk_blocked_when_homepage_surface_off(admin_client, tmp_world, monkey
     assert signed.status_code == 200
 
 
-def test_settings_world_save_and_mint(admin_client, tmp_world):
+def test_normalize_embed_origins():
+    assert world.normalize_embed_origins("http://192.168.1.50:3000/\nhttps://home.local") == [
+        "http://192.168.1.50:3000",
+        "https://home.local",
+    ]
+    assert world.normalize_embed_origins("http://evil.example/path") == []
+    assert world.normalize_embed_origins("ftp://192.168.0.1") == []
+
+
+def test_settings_world_save_and_mint(admin_client, tmp_world, monkeypatch):
+    calls = []
+
+    def _apply(origins=None):
+        calls.append(list(origins or []))
+        return True, "ok"
+
+    monkeypatch.setattr(world, "apply_embed_origins", _apply)
     resp = admin_client.post(
         "/settings/world",
         data={
@@ -170,11 +186,33 @@ def test_settings_world_save_and_mint(admin_client, tmp_world):
             "enabled": "1",
             "reduced_motion": "1",
             "surface_homepage": "1",
+            "surface_carthing": "1",
+            "embed_origins": "http://192.168.1.50:3000\nhttps://bad.example/path",
         },
     )
     assert resp.status_code == 303 and "tab=world" in resp.headers["location"]
     assert "token=" not in resp.headers["location"]
-    assert world.load_settings()["reduced_motion"] is True
+    saved = world.load_settings()
+    assert saved["reduced_motion"] is True
+    assert saved["surfaces"]["carthing"] is True
+    assert saved["embed_origins"] == ["http://192.168.1.50:3000"]
+    assert calls == [["http://192.168.1.50:3000"]]
+
+    # Toggling Car Thing alone must not rewrite nginx.
+    calls.clear()
+    again = admin_client.post(
+        "/settings/world",
+        data={
+            "csrf_token": CSRF,
+            "action": "save",
+            "enabled": "1",
+            "surface_homepage": "1",
+            "embed_origins": "http://192.168.1.50:3000",
+        },
+    )
+    assert again.status_code == 303
+    assert world.load_settings()["surfaces"]["carthing"] is False
+    assert calls == []
 
     mint = admin_client.post("/settings/world", data={"csrf_token": CSRF, "action": "mint"})
     assert mint.status_code == 303

@@ -2344,7 +2344,7 @@ def settings_automations_save(request: Request, form: FormData = Depends(_form_b
 
 @router.post("/settings/world")
 def settings_world_save(request: Request, form: FormData = Depends(_form_body)):
-    """Pixel World on/off, reduced motion, Homepage surface, mint/revoke kiosk token."""
+    """Pixel World on/off, reduced motion, Homepage surface, embed origins, mint/revoke token."""
     from app import world as world_mod
 
     user, redirected = _user_or_login(request, admin=True)
@@ -2365,23 +2365,50 @@ def settings_world_save(request: Request, form: FormData = Depends(_form_body)):
     if action == "revoke":
         world_mod.revoke_token()
         return RedirectResponse("/settings?tab=world&msg=Token+revoked", status_code=303)
-    # Car Thing Idle is not wired yet — preserve the stored flag; only Homepage is editable.
     prev = world_mod.load_settings()
-    prev_surfaces = prev.get("surfaces") if isinstance(prev.get("surfaces"), dict) else {}
+    prev_origins = world_mod.normalize_embed_origins(prev.get("embed_origins"))
+    origins = world_mod.normalize_embed_origins(str(form.get("embed_origins") or ""))
+    # Only touch nginx when the Homepage allowlist actually changed — toggling Car Thing /
+    # enabled / reduced motion must not fail if the embed helper is missing or broken.
+    if origins != prev_origins:
+        ok, detail = world_mod.apply_embed_origins(origins)
+        if not ok:
+            from urllib.parse import quote
+
+            return RedirectResponse(
+                f"/settings?tab=world&err={quote(detail or 'Could not update nginx')}",
+                status_code=303,
+            )
     world_mod.save_settings(
         {
             "enabled": form.get("enabled") == "1",
             "reduced_motion": form.get("reduced_motion") == "1",
             "surfaces": {
                 "homepage": form.get("surface_homepage") == "1",
-                "carthing": bool(prev_surfaces.get("carthing")),
+                "carthing": form.get("surface_carthing") == "1",
             },
+            "embed_origins": origins,
         }
     )
     return RedirectResponse("/settings?tab=world&msg=Pixel+World+saved", status_code=303)
 
 
+WORLD_STATE_PATH = "/api/internal/world/state"
 WORLD_REFRESH_PATH = "/api/internal/world/refresh"
+
+
+@router.get(WORLD_STATE_PATH)
+def internal_world_state(request: Request):
+    """Signed house view for Car Thing (Idle + full-page widget)."""
+    from stonepi_auth.internal import verify_internal_v2
+
+    from app import world as world_mod
+
+    if not verify_internal_v2(
+        services.session_secret(), "GET", WORLD_STATE_PATH, request.headers, b""
+    ):
+        return JSONResponse({"ok": False, "message": "Not allowed."}, status_code=403)
+    return world_mod.build_state_for_carthing()
 
 
 @router.post(WORLD_REFRESH_PATH)

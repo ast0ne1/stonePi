@@ -47,6 +47,14 @@
   {% endif %}
   {% if saver.web.time %}{{ corner_time }}{% endif %}
 </div>
+{% elif saver.style == "pixelworld" %}
+{#- Pixel World (F19): live town canvas; panel.js drives frames via StonePiWorld. -#}
+<div class="saver-inner saver-pixelworld" data-saver="pixelworld">
+  <canvas width="800" height="480" data-pw></canvas>
+  {% if saver.pixelworld.title %}<p class="pw-title">StonePi Pixel World</p>{% endif %}
+  <p class="pw-off" data-pw-off hidden>Pixel World is off</p>
+  {% if saver.pixelworld.time %}{{ corner_time }}{% endif %}
+</div>
 {% elif saver.style == "logo" %}
 {#- Bouncing logo: panel.js moves .lg-mark (a transform) and recolours its slabs. -#}
 <div class="saver-inner saver-logo" data-saver="logo">

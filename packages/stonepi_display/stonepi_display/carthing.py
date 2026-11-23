@@ -88,6 +88,8 @@ WIDGETS: tuple[dict[str, Any], ...] = (
     {"id": "time", "label": "Clock", "source": ""},
     # Full-page picker: Spotify and StonePi Radio as two cards → their full screens; Back returns here.
     {"id": "audio", "label": "Audio", "source": "", "sizes": ["full"]},
+    # Live Pixel World town (F19): canvas compositor + Dashboard state over loopback.
+    {"id": "pixelworld", "label": "Pixel World", "source": "", "sizes": ["full"]},
 )
 WIDGET_IDS = tuple(w["id"] for w in WIDGETS)
 # A web page (F14) on a page: "web:<page id>" from Notify's Web pages, always full page.
@@ -219,6 +221,7 @@ SAVER_GROUPS: tuple[dict[str, str], ...] = (
 SAVER_STYLES: tuple[dict[str, str], ...] = (
     {"id": "clock", "label": "Clock", "group": "info"},
     {"id": "web", "label": "Web page", "group": "info"},
+    {"id": "pixelworld", "label": "Pixel World", "group": "info"},
     {"id": "logo", "label": "Bouncing logo", "group": "classic"},
     {"id": "matrix", "label": "Matrix", "group": "classic"},
     {"id": "pipes", "label": "3D Pipes", "group": "win98"},
@@ -318,6 +321,7 @@ SAVER_DEFAULTS: dict[str, dict[str, Any]] = {
     "pipes": {"speed": "normal", "joints": "mixed", "time": False},
     # A snapshot of one of Notify's Web pages (F14), refreshed every refresh_min while it shows.
     "web": {"page_id": "", "refresh_min": 2, "time": False},
+    "pixelworld": {"time": False, "title": False},
     "starfield": {"speed": "normal", "density": "normal", "color": False, "time": False},
     "mystify": {"speed": "normal", "shapes": 2, "trail": "normal", "time": False},
     "flowerbox": {"speed": "normal", "colors": "checker", "time": False},
@@ -771,7 +775,7 @@ def _normalize_widget(item: Any) -> dict[str, str] | None:
         return {"id": wid, "size": "full"}
     if wid not in WIDGET_IDS:
         return None
-    if wid == "audio":
+    if wid in ("audio", "pixelworld"):
         return {"id": wid, "size": "full"}
     return {"id": wid, "size": size if size in WIDGET_SIZE_IDS else "small"}
 

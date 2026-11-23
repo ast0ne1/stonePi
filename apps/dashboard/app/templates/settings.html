@@ -118,8 +118,8 @@
       <legend class="appearance-sub">Welcome message</legend>
       <p class="muted">What Home greets you with. Just for you, on every device.</p>
       <label class="welcome-alias">Your name on Home
-        <input type="text" name="display_name" maxlength="40" value="{{ first }}" placeholder="Adam" autocomplete="nickname" required />
-        <span class="muted">Your alias: a short name, e.g. Adam. Others see it on Users.</span>
+        <input type="text" name="display_name" maxlength="40" value="{{ first }}" placeholder="Alex" autocomplete="nickname" required />
+        <span class="muted">Your alias: a short name, e.g. Alex. Others see it on Users.</span>
       </label>
       <label class="welcome-option">
         <input type="radio" name="welcome_mode" value="time"{% if w.mode == 'time' %} checked{% endif %} />
@@ -748,8 +748,13 @@
       <span><strong>Homepage</strong><br /><span class="muted">Allow the <a href="https://gethomepage.dev/" target="_blank" rel="noopener noreferrer">Homepage</a> kiosk iframe (<code>?display=</code> token). Off refuses the token even if one is minted.</span></span>
     </label>
     <label class="inline">
-      <input type="checkbox" value="1" {% if world.surfaces.carthing %}checked{% endif %} disabled />
-      <span><strong>Car Thing screensaver</strong> <span class="chip chip-quiet">Later</span><br /><span class="muted">Idle style is still to come; this switch does nothing yet.</span></span>
+      <input type="checkbox" name="surface_carthing" value="1" {% if world.surfaces.carthing %}checked{% endif %} />
+      <span><strong>Car Thing</strong><br /><span class="muted">Live town on the Car Thing Idle style and full-page Pixel World widget. Off shows a quiet “Pixel World is off” frame.</span></span>
+    </label>
+    <label>
+      Homepage embed origin(s)
+      <textarea name="embed_origins" rows="3" spellcheck="false" placeholder="http://192.168.1.50:3000">{{ world.embed_origins_text }}</textarea>
+      <span class="hint">One origin per line (scheme + host + optional port, no path). Lets Homepage on another machine iframe <code>/world</code>. Leave empty for this Pi only. Saving rewrites nginx on the Pi.</span>
     </label>
     <button class="btn btn-primary btn-with-icon" type="submit">{{ svg('check') }} Save</button>
   </form>

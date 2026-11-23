@@ -258,6 +258,13 @@
             <label class="check"><input type="checkbox" data-bind="idle.saver.maze.rat" /><span>The rat</span></label>
             <label class="check"><input type="checkbox" data-bind="idle.saver.maze.time" /><span>Show time</span></label>
           </div>
+          <div class="stack" data-ct-saver-pane="pixelworld">
+            <div class="ct-grid">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.pixelworld.title" /><span>StonePi Pixel World title</span></label>
+              <label class="check"><input type="checkbox" data-bind="idle.saver.pixelworld.time" /><span>Show time</span></label>
+            </div>
+            <p class="hint">Live Pixel World town on the panel (not a snapshot). Turn the surface on under Dashboard → Settings → Pixel World → Car Thing.</p>
+          </div>
           <div class="stack" data-ct-saver-pane="web">
             <div class="ct-grid">
               <label>Page<select data-bind="idle.saver.web.page_id"><option value="">— Choose —</option>{% for p in cat.web_pages %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
@@ -292,7 +299,7 @@
             </div>
           </div>
         </fieldset>
-        <fieldset class="stack" data-ct-saver-pane="logo pipes web starfield mystify flowerbox maze">
+        <fieldset class="stack" data-ct-saver-pane="logo pipes web pixelworld starfield mystify flowerbox maze">
           <legend>Screensaver time</legend>
           <p class="hint">Where the time sits when <strong>Show time</strong> is on, for every animated style (Matrix has its own). It uses the screensaver clock's face and colours at every size.</p>
           <div class="ct-grid">

@@ -63,7 +63,8 @@ using the method from [pything](https://github.com/trwy7/pything) (MIT, by trwy7
 | Web pages (F14) | snapshots captured by Notify (`/api/internal/web/<id>.png`, signed), cached in memory and served at `web/<id>.png`; the panel refreshes one only while it's on screen |
 | `app/music.py` | Spotify Web API: access tokens (memory only), Now Playing state cache, commands, artwork cache |
 | `app/routes.py` | shell page, fragments (`v/home`, `v/app/<id>`, `v/item/<id>`, `v/weather`, `v/music`, `v/saver`, `v/restart`, `v/restarting`), `tick`, `np`, `music/cmd` (incl. `seek`), `art/<key>`, `web/<id>.png`, `unit-state`, `restart`, `screen`; signed `/internal/status`, `/internal/repair`, `/internal/music/{check,reset,catalog}` for Notify |
-| `app/static/js/panel.js` | input map, focus, idle/dimming, page header, clock faces, screensaver styles, Now Playing updates, seek and dial volume, restart progress. Plain ES2017 for the firmware's Chromium (~70) |
+| `app/static/js/panel.js` | input map, focus, idle/dimming, page header, clock faces, screensaver styles, Now Playing updates, seek and dial volume, restart progress; IR remote long-poll + **hybrid focus** on Music/Radio (Up/Down arm chrome, spatial D-pad, Back clears). Plain ES2017 for the firmware's Chromium (~70) |
+| `app/remote.py` | Flirc USB IR reader (plain Python `/dev/input`, exclusive grab); maps keys to actions; playback on Pi, screen actions via `/remote/wait` |
 | `packages/stonepi_display/stonepi_display/carthing.py` | config schema + store (owned by Notify) |
 
 Listens on **127.0.0.1:8013** only. Unit `stonepi-carthing` (installed, enabled from Notify through

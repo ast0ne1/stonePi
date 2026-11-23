@@ -1,0 +1,68 @@
+GIMP Palette
+Name: StonePi Pixel World
+Columns: 8
+#
+ 22  25  27	ink #16191B
+244 241 234	paper #F4F1EA
+236 234 230	text #ECEAE6
+ 46 125 106	ok #2E7D6A
+208 138  46	warn #D08A2E
+180  68  47	err #B4442F
+ 20  18  38	g0 #141226
+ 30  27  54	g1 #1E1B36
+ 42  38  72	g2 #2A2648
+ 55  50  90	g3 #37325A
+ 72  66 110	g4 #48426E
+ 43  42  60	s0 #2B2A3C
+ 61  59  82	s1 #3D3B52
+ 84  81 112	s2 #545170
+110 106 140	s3 #6E6A8C
+140 136 168	s4 #8C88A8
+ 58  42  48	w0 #3A2A30
+ 85  58  60	w1 #553A3C
+115  80  74	w2 #73504A
+ 90  63  44	wd1 #5A3F2C
+126  90  58	wd2 #7E5A3A
+106  74  58	y0 #6A4A3A
+200 148  78	y1 #C8944E
+242 200 106	y2 #F2C86A
+255 233 168	y3 #FFE9A8
+127 168 200	sc1 #7FA8C8
+207 227 242	sc2 #CFE3F2
+192 138 104	sk1 #C08A68
+232 184 152	sk2 #E8B898
+ 30  58  46	gr0 #1E3A2E
+ 44  80  64	gr1 #2C5040
+106  24  48	newscast-dark #6A1830
+160  36  68	newscast-mid #A02444
+216  92 120	newscast-light #D85C78
+ 72  84  32	eventtrakr-dark #485420
+116 138  46	eventtrakr-mid #748A2E
+178 196  84	eventtrakr-light #B2C454
+ 31  94  48	pricescout-dark #1F5E30
+ 51 144  74	pricescout-mid #33904A
+116 198 126	pricescout-light #74C67E
+122 100  24	pricewatch-dark #7A6418
+191 160  50	pricewatch-mid #BFA032
+238 216 106	pricewatch-light #EED86A
+ 90  62  36	pinboard-dark #5A3E24
+140 100  56	pinboard-mid #8C6438
+196 149 100	pinboard-light #C49564
+ 21 104 130	sportguide-dark #156882
+ 34 162 198	sportguide-mid #22A2C6
+120 220 242	sportguide-light #78DCF2
+ 29  74 128	fileserve-dark #1D4A80
+ 46 110 184	fileserve-mid #2E6EB8
+110 162 226	fileserve-light #6EA2E2
+ 90  37  80	studio-dark #5A2550
+140  61 128	studio-mid #8C3D80
+203 123 190	studio-light #CB7BBE
+ 52  80 106	library-dark #34506A
+ 85 122 152	library-mid #557A98
+148 180 204	library-light #94B4CC
+ 44  63 134	ripple-dark #2C3F86
+ 74  99 196	ripple-mid #4A63C4
+147 166 242	ripple-light #93A6F2
+ 62  46 110	radio-dark #3E2E6E
+100  72 168	radio-mid #6448A8
+168 144 224	radio-light #A890E0
