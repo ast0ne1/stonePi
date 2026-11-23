@@ -26,6 +26,12 @@
       <textarea name="body" rows="5" maxlength="2000" placeholder="What's new?" {% if not post %}autofocus{% endif %}>{{ post.body if post else "" }}</textarea>
     </label>
 
+    <label>
+      When it happened
+      <input type="date" name="happened_on" value="{{ happened_on }}" max="{{ today }}" />
+      <span class="hint">Optional. The feed and family board show this date; the newest post is still the one you posted last.</span>
+    </label>
+
     <div class="photo-picker">
       <p class="photo-picker-label">Photos</p>
       {% if post and post.media %}

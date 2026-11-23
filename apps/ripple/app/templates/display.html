@@ -44,7 +44,7 @@
 </head>
 <body>
   {%- macro text_block(post, caption="") -%}
-  <div class="meta"><b>{{ post.author_name }}</b> · {{ post.created_at | display_when }}</div>
+  <div class="meta"><b>{{ post.author_name }}</b> · {{ post | board_when }}</div>
   {%- if post.body %}<div class="body">{{ post.body }}</div>{% endif %}
   {%- if caption %}<div class="caption">{{ caption }}</div>{% endif %}
   {%- endmacro %}

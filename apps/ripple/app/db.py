@@ -61,6 +61,10 @@ MIGRATIONS: tuple[str, ...] = (
     );
     CREATE INDEX post_media_post ON post_media (post_id, position);
     """,
+    """
+    ALTER TABLE posts ADD COLUMN happened_at TEXT;
+    UPDATE posts SET happened_at = created_at WHERE happened_at IS NULL;
+    """,
 )
 
 _lock = threading.Lock()
@@ -177,14 +181,21 @@ def _insert_media(conn: sqlite3.Connection, post_id: int, photos: list[Photo], s
 
 
 def create_post(
-    *, author_id: str, author_name: str, body: str, show_on_display: bool, photos: list[Photo] | None = None
+    *,
+    author_id: str,
+    author_name: str,
+    body: str,
+    show_on_display: bool,
+    photos: list[Photo] | None = None,
+    happened_at: str | None = None,
 ) -> dict[str, Any]:
     stamp = _now()
+    happened = (happened_at or "").strip() or stamp
     with connect() as conn:
         cur = conn.execute(
-            "INSERT INTO posts (board_id, author_id, author_name, body, show_on_display, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (BOARD_ID, author_id, author_name, body, int(show_on_display), stamp, stamp),
+            "INSERT INTO posts (board_id, author_id, author_name, body, show_on_display, created_at, updated_at, happened_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (BOARD_ID, author_id, author_name, body, int(show_on_display), stamp, stamp, happened),
         )
         _insert_media(conn, cur.lastrowid, photos or [], 0, stamp)
         row = conn.execute("SELECT * FROM posts WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -199,15 +210,24 @@ def update_post(
     captions: dict[int, str] | None = None,
     remove: set[int] | None = None,
     add: list[Photo] | None = None,
+    happened_at: str | None = None,
 ) -> list[tuple[str, str]] | None:
     """Save an edit in one transaction. Returns the (key, ext) of removed photos, or None if the post is gone."""
     stamp = _now()
     with connect() as conn:
-        cur = conn.execute(
-            "UPDATE posts SET body = ?, show_on_display = ?, updated_at = ? "
-            "WHERE id = ? AND board_id = ? AND deleted_at IS NULL",
-            (body, int(show_on_display), stamp, post_id, BOARD_ID),
-        )
+        if happened_at is None:
+            cur = conn.execute(
+                "UPDATE posts SET body = ?, show_on_display = ?, updated_at = ? "
+                "WHERE id = ? AND board_id = ? AND deleted_at IS NULL",
+                (body, int(show_on_display), stamp, post_id, BOARD_ID),
+            )
+        else:
+            happened = (happened_at or "").strip() or stamp
+            cur = conn.execute(
+                "UPDATE posts SET body = ?, show_on_display = ?, updated_at = ?, happened_at = ? "
+                "WHERE id = ? AND board_id = ? AND deleted_at IS NULL",
+                (body, int(show_on_display), stamp, happened, post_id, BOARD_ID),
+            )
         if cur.rowcount != 1:
             return None
         removed: list[tuple[str, str]] = []

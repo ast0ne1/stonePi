@@ -5,7 +5,7 @@ import threading
 import time
 from typing import Any
 from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import datetime, time as dt_time, timezone
 from pathlib import PurePath
 from urllib.parse import quote
 
@@ -136,6 +136,23 @@ def _gate(request: Request, back: str):
     return user, None
 
 
+def _local_day(stamp: str):
+    try:
+        return datetime.fromisoformat(stamp).astimezone().date()
+    except ValueError:
+        return None
+
+
+def _backdated(post: dict) -> bool:
+    """True when the label day differs from the post day (user picked When it happened)."""
+    happened = str(post.get("happened_at") or "")
+    created = str(post.get("created_at") or "")
+    if not happened or not created:
+        return False
+    h_day, c_day = _local_day(happened), _local_day(created)
+    return bool(h_day and c_day and h_day != c_day)
+
+
 def _when(stamp: str) -> str:
     """'Today 14:05', 'Yesterday 19:40', 'Wed 22 Oct', '3 Mar 2025' in the Pi's local time."""
     try:
@@ -155,6 +172,25 @@ def _when(stamp: str) -> str:
     return f"{moment.day} {moment:%b} {moment.year}"
 
 
+def _when_date_only(stamp: str) -> str:
+    """Back-dated labels: day only (no noon clock)."""
+    try:
+        moment = datetime.fromisoformat(stamp).astimezone()
+    except ValueError:
+        return ""
+    today = datetime.now(timezone.utc).astimezone().date()
+    days = (today - moment.date()).days
+    if days == 0:
+        return "Today"
+    if days == 1:
+        return "Yesterday"
+    if 1 < days < 7:
+        return f"{moment:%a} {moment.day} {moment:%b}"
+    if moment.year == today.year:
+        return f"{moment.day} {moment:%b}"
+    return f"{moment.day} {moment:%b} {moment.year}"
+
+
 def _display_when(stamp: str) -> str:
     """'Sun 25/10 8:31 AM' in the Pi's local time: the family display is read in another time
     zone, where 'Today' could be wrong."""
@@ -166,8 +202,76 @@ def _display_when(stamp: str) -> str:
     return f"{moment:%a} {moment.day}/{moment.month} {hour}:{moment:%M} {'AM' if moment.hour < 12 else 'PM'}"
 
 
+def _display_when_date_only(stamp: str) -> str:
+    try:
+        moment = datetime.fromisoformat(stamp).astimezone()
+    except ValueError:
+        return ""
+    return f"{moment:%a} {moment.day}/{moment.month}"
+
+
+def _shown_stamp(post: dict) -> str:
+    """Label date: happened_at when set, else created_at (hero still uses created_at)."""
+    return str(post.get("happened_at") or post.get("created_at") or "")
+
+
+def _feed_when(post: dict) -> str:
+    stamp = _shown_stamp(post)
+    return _when_date_only(stamp) if _backdated(post) else _when(stamp)
+
+
+def _board_when(post: dict) -> str:
+    stamp = _shown_stamp(post)
+    return _display_when_date_only(stamp) if _backdated(post) else _display_when(stamp)
+
+
+def _happened_date_value(post: dict | None) -> str:
+    """YYYY-MM-DD for the form date input. Empty on new posts (optional)."""
+    if not post:
+        return ""
+    # Only pre-fill when the user actually back-dated (different calendar day).
+    if not _backdated(post):
+        return ""
+    stamp = str(post.get("happened_at") or "")
+    day = _local_day(stamp) if stamp else None
+    return day.isoformat() if day else ""
+
+
+def _parse_happened_date(raw: str) -> tuple[str | None, str | None]:
+    """YYYY-MM-DD → noon local as UTC ISO. Empty → (None, None). Bad → (None, err)."""
+    value = (raw or "").strip()
+    if not value:
+        return None, None
+    try:
+        day = datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        return None, "Pick a valid date for when it happened."
+    local = datetime.now(timezone.utc).astimezone()
+    noon = datetime.combine(day, dt_time(12, 0), tzinfo=local.tzinfo)
+    return noon.astimezone(timezone.utc).isoformat(timespec="seconds"), None
+
+
+def _resolve_edit_happened(post: dict, raw: str) -> tuple[str | None, str | None]:
+    """Keep stored stamp when the calendar day is unchanged; only rewrite noon on a new day."""
+    parsed, err = _parse_happened_date(raw)
+    if err:
+        return None, err
+    stored = str(post.get("happened_at") or post.get("created_at") or "")
+    if parsed is None:
+        # Cleared → keep stored (including migrated happened_at == created_at).
+        return stored, None
+    new_day = _local_day(parsed)
+    old_day = _local_day(stored) if stored else None
+    if new_day and old_day and new_day == old_day:
+        return stored, None
+    return parsed, None
+
+
 templates.env.filters["when"] = _when
 templates.env.filters["display_when"] = _display_when
+templates.env.filters["shown_stamp"] = lambda post: _shown_stamp(post)
+templates.env.filters["feed_when"] = _feed_when
+templates.env.filters["board_when"] = _board_when
 
 
 def _render(request: Request, template: str, *, user, active: str, status_code: int = 200, **extra):
@@ -288,11 +392,13 @@ def _changed() -> None:
     notify.display_changed(_session_secret())
 
 
-def _form_ctx() -> dict:
+def _form_ctx(post: dict | None = None) -> dict:
     return {
         "max_photos": photos.max_per_post(),
         "max_photo_mb": photos.MAX_BYTES // (1024 * 1024),
         "caption_max": photos.CAPTION_MAX,
+        "happened_on": _happened_date_value(post),
+        "today": datetime.now(timezone.utc).astimezone().date().isoformat(),
     }
 
 
@@ -319,7 +425,7 @@ def new_post(request: Request):
     user, stop = _gate(request, "/new")
     if stop:
         return stop
-    return _render(request, "post_form.html", user=user, active="new", post=None, **_form_ctx())
+    return _render(request, "post_form.html", user=user, active="new", post=None, **_form_ctx(None))
 
 
 @router.post("/posts")
@@ -345,8 +451,19 @@ async def create_post(request: Request):
     if err:
         return _fail(request, back, err)
     shown = bool(form.get("show_on_display"))
+    happened, date_err = _parse_happened_date(str(form.get("happened_on") or ""))
+    if date_err:
+        photos.discard(stored)
+        return _fail(request, back, date_err)
     try:
-        db.create_post(author_id=author_id, author_name=author_name, body=text, show_on_display=shown, photos=stored)
+        db.create_post(
+            author_id=author_id,
+            author_name=author_name,
+            body=text,
+            show_on_display=shown,
+            photos=stored,
+            happened_at=happened,
+        )
     except Exception:
         photos.discard(stored)
         raise
@@ -366,7 +483,8 @@ def edit_post(request: Request, post_id: int):
         return _form_error("/", "That post has been deleted.")
     if not _can_change(user, post):
         return _form_error("/", "You can only edit your own posts.")
-    return _render(request, "post_form.html", user=user, active="feed", post=_decorate(post), **_form_ctx())
+    decorated = _decorate(post)
+    return _render(request, "post_form.html", user=user, active="feed", post=decorated, **_form_ctx(decorated))
 
 
 @router.post("/posts/{post_id}")
@@ -405,9 +523,19 @@ async def update_post(request: Request, post_id: int):
     if err:
         return _fail(request, back, err)
     shown = bool(form.get("show_on_display"))
+    happened, date_err = _resolve_edit_happened(post, str(form.get("happened_on") or ""))
+    if date_err:
+        photos.discard(stored)
+        return _fail(request, back, date_err)
     try:
         removed = db.update_post(
-            post_id, body=text, show_on_display=shown, captions=captions, remove=remove, add=stored
+            post_id,
+            body=text,
+            show_on_display=shown,
+            captions=captions,
+            remove=remove,
+            add=stored,
+            happened_at=happened,
         )
     except Exception:
         photos.discard(stored)

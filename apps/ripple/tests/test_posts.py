@@ -64,7 +64,7 @@ def test_signed_out_goes_to_sign_in(monkeypatch):
 
 
 def test_without_the_grant_nothing_is_shown_or_saved(monkeypatch):
-    _post(_client(monkeypatch, uid=ADAM, name="Adam"), "Private family news")
+    _post(_client(monkeypatch, uid=ADAM, name="Alex"), "Private family news")
     c = _client(monkeypatch, uid=SAM, name="Sam", granted=False)
     for path in ("/", "/new", "/settings", "/posts/1/edit"):
         r = c.get(path)
@@ -77,7 +77,7 @@ def test_without_the_grant_nothing_is_shown_or_saved(monkeypatch):
 
 
 def test_admin_without_the_grant_still_gets_in(monkeypatch):
-    c = _client(monkeypatch, uid=ADAM, name="Adam", is_admin=True, granted=False)
+    c = _client(monkeypatch, uid=ADAM, name="Alex", is_admin=True, granted=False)
     assert c.get("/").status_code == 200
 
 
@@ -106,6 +106,52 @@ def test_display_switch_off_is_saved_and_shown(monkeypatch):
 def test_new_post_form_has_the_display_switch_on(monkeypatch):
     html = _client(monkeypatch).get("/new").text
     assert 'name="show_on_display" value="1" checked' in html
+    assert 'name="happened_on"' in html
+    # Optional: empty by default so a normal post keeps the real clock time.
+    assert 'name="happened_on" value=""' in html or 'value=""' in html.split('name="happened_on"')[1][:40]
+
+
+def test_back_dated_post_keeps_created_order_but_shows_happened_date(monkeypatch):
+    c = _client(monkeypatch)
+    r = c.post(
+        "/posts",
+        data={"body": "Saturday walk", "csrf_token": "csrf", "show_on_display": "1", "happened_on": "2026-11-15"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    post = _all_posts()[0]
+    assert post["body"] == "Saturday walk"
+    assert "2026-11-15" in post["happened_at"]
+    assert post["created_at"] != post["happened_at"]
+    assert routes._shown_stamp(post) == post["happened_at"]
+    assert routes._backdated(post) is True
+    # Date-only label (no noon clock) on the feed.
+    label = routes._feed_when(post)
+    assert "12:00" not in label
+    assert "15" in label or "Nov" in label or "Yesterday" in label or "Today" in label
+    html = c.get("/").text
+    assert "Saturday walk" in html
+    assert "12:00" not in html
+
+
+def test_edit_without_changing_day_keeps_created_clock(monkeypatch):
+    c = _client(monkeypatch)
+    assert _post(c, "Harbour at dusk").status_code == 303
+    post = _all_posts()[0]
+    created = post["created_at"]
+    edit = c.get(f"/posts/{post['id']}/edit").text
+    # Not back-dated → date field stays empty.
+    assert 'name="happened_on"' in edit
+    assert 'value=""' in edit.split('name="happened_on"')[1][:80]
+    r = c.post(
+        f"/posts/{post['id']}",
+        data={"body": "Harbour at dusk.", "csrf_token": "csrf", "show_on_display": "1", "happened_on": ""},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    updated = _all_posts()[0]
+    assert updated["happened_at"] == created
+    assert "12:00" not in routes._feed_when(updated)
 
 
 @pytest.mark.parametrize("body, err", [("   ", "Write%20something"), ("x" * (db.BODY_MAX + 1), "up%20to")])
@@ -144,7 +190,7 @@ def test_author_edits_own_post(monkeypatch):
 
 
 def test_member_cannot_change_someone_elses_post(monkeypatch):
-    _post(_client(monkeypatch, uid=ADAM, name="Adam"), "Adam's news")
+    _post(_client(monkeypatch, uid=ADAM, name="Alex"), "Alex's news")
     pid = _all_posts()[0]["id"]
     jo = _client(monkeypatch)
     html = jo.get("/").text
@@ -154,13 +200,13 @@ def test_member_cannot_change_someone_elses_post(monkeypatch):
     assert "err=" in r.headers["location"]
     r = jo.post(f"/posts/{pid}/delete", data={"csrf_token": "csrf"}, follow_redirects=False)
     assert "err=" in r.headers["location"]
-    assert db.get_post(pid)["body"] == "Adam's news"
+    assert db.get_post(pid)["body"] == "Alex's news"
 
 
 def test_admin_can_edit_and_delete_any_post(monkeypatch):
     _post(_client(monkeypatch), "Jo's news")
     pid = _all_posts()[0]["id"]
-    admin = _client(monkeypatch, uid=ADAM, name="Adam", is_admin=True)
+    admin = _client(monkeypatch, uid=ADAM, name="Alex", is_admin=True)
     assert f"/posts/{pid}/edit" in admin.get("/").text
     admin.post(f"/posts/{pid}", data={"body": "Tidied", "show_on_display": "1", "csrf_token": "csrf"})
     assert db.get_post(pid)["body"] == "Tidied"
@@ -208,7 +254,7 @@ def test_only_admins_rename_the_board(monkeypatch):
     assert 'action="/settings/board"' not in jo.get("/settings?tab=board").text
     r = jo.post("/settings/board", data={"board_name": "Mine", "csrf_token": "csrf"}, follow_redirects=False)
     assert "err=" in r.headers["location"] and db.board_name() == db.DEFAULT_BOARD_NAME
-    admin = _client(monkeypatch, uid=ADAM, name="Adam", is_admin=True)
+    admin = _client(monkeypatch, uid=ADAM, name="Alex", is_admin=True)
     admin.post("/settings/board", data={"board_name": "  The   Stones ", "csrf_token": "csrf"})
     assert db.board_name() == "The Stones"
     assert "The Stones" in jo.get("/").text

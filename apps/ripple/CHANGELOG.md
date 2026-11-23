@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- **When it happened** (backlog U35): optional date on new and edit. The feed and family display
+  show that date; the newest/hero post is still the one posted last (`created_at`). Add photos
+  later stays on Edit post.
 - **`GET /api/display`** for Pixel World / Status: queued post count, faraway city + local time,
   holiday/call note lines, delivery-failed flag — never photos or captions. Optional `?items=N`
   adds a safe card/list. Nginx denies the path at the public edge.
