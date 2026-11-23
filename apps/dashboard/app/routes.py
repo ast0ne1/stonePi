@@ -2365,16 +2365,25 @@ def settings_world_save(request: Request, form: FormData = Depends(_form_body)):
     if action == "revoke":
         world_mod.revoke_token()
         return RedirectResponse("/settings?tab=world&msg=Token+revoked", status_code=303)
+    from urllib.parse import quote
+
     prev = world_mod.load_settings()
     prev_origins = world_mod.normalize_embed_origins(prev.get("embed_origins"))
-    origins = world_mod.normalize_embed_origins(str(form.get("embed_origins") or ""))
-    # Only touch nginx when the Homepage allowlist actually changed — toggling Car Thing /
-    # enabled / reduced motion must not fail if the embed helper is missing or broken.
-    if origins != prev_origins:
+    origins, bad = world_mod.parse_embed_origins(str(form.get("embed_origins") or ""))
+    # Refuse rather than silently dropping a line: an empty result would lock Homepage out.
+    if bad:
+        msg = f"Not a web address: {bad[0][:80]} (use http://host:port)"
+        return RedirectResponse(f"/settings?tab=world&err={quote(msg)}", status_code=303)
+    if len(origins) > world_mod.MAX_EMBED_ORIGINS:
+        msg = f"At most {world_mod.MAX_EMBED_ORIGINS} embed origins."
+        return RedirectResponse(f"/settings?tab=world&err={quote(msg)}", status_code=303)
+    # Touch nginx when the allowlist changed, or when nginx serves something else than this
+    # form (it drifted, e.g. an older overlay) — so Save always puts the page's list live.
+    # Toggling Car Thing / enabled / reduced motion alone must not depend on the helper.
+    live = world_mod.live_embed_origins()
+    if origins != prev_origins or (live is not None and origins != live):
         ok, detail = world_mod.apply_embed_origins(origins)
         if not ok:
-            from urllib.parse import quote
-
             return RedirectResponse(
                 f"/settings?tab=world&err={quote(detail or 'Could not update nginx')}",
                 status_code=303,

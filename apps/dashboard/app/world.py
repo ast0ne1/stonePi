@@ -171,45 +171,75 @@ def token_ok(token: str, token_hash: str) -> bool:
     return hmac.compare_digest(hash_token(token), token_hash)
 
 
-def normalize_embed_origins(value: Any) -> list[str]:
-    """Parse a list or newline/space-separated string into unique valid origins."""
+MAX_EMBED_ORIGINS = 10  # the helper refuses more
+
+
+def _origin_of(raw: str) -> str | None:
+    """scheme://host[:port] of an http(s) address, or None. A pasted page address keeps only
+    its origin (``http://h:3000/#world`` → ``http://h:3000``): that is all the browser compares."""
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = urlparse(text)
+        port = parsed.port
+    except ValueError:
+        return None
+    host = parsed.hostname or ""
+    if parsed.scheme not in ("http", "https") or not host:
+        return None
+    rebuilt = f"{parsed.scheme}://{host}:{port}" if port else f"{parsed.scheme}://{host}"
+    return rebuilt if _ORIGIN_RE.match(rebuilt) else None
+
+
+def parse_embed_origins(value: Any) -> tuple[list[str], list[str]]:
+    """(unique origins, entries that are not http(s) addresses) from a list or a
+    newline/space/comma-separated string."""
     if value is None:
-        return []
+        return [], []
     if isinstance(value, str):
         parts = re.split(r"[\s,]+", value.strip())
     elif isinstance(value, (list, tuple)):
         parts = [str(v) for v in value]
     else:
-        return []
+        return [], []
     out: list[str] = []
+    bad: list[str] = []
     seen: set[str] = set()
     for raw in parts:
-        origin = str(raw or "").strip().rstrip("/")
-        if not origin:
+        text = str(raw or "").strip()
+        if not text:
             continue
-        try:
-            parsed = urlparse(origin)
-        except ValueError:
+        origin = _origin_of(text)
+        if origin is None:
+            bad.append(text)
             continue
-        if parsed.scheme not in ("http", "https") or not parsed.netloc or parsed.path not in ("", "/"):
-            continue
-        if parsed.query or parsed.fragment:
-            continue
-        # Rebuild without path/query/fragment; keep host:port only.
-        host = parsed.hostname or ""
-        if not host:
-            continue
-        if parsed.port:
-            rebuilt = f"{parsed.scheme}://{host}:{parsed.port}"
-        else:
-            rebuilt = f"{parsed.scheme}://{host}"
-        if not _ORIGIN_RE.match(rebuilt):
-            continue
-        if rebuilt in seen:
-            continue
-        seen.add(rebuilt)
-        out.append(rebuilt)
-    return out
+        if origin not in seen:
+            seen.add(origin)
+            out.append(origin)
+    return out, bad
+
+
+def normalize_embed_origins(value: Any) -> list[str]:
+    """Unique valid origins (stored settings); anything that is not an address is skipped."""
+    return parse_embed_origins(value)[0]
+
+
+LIVE_EMBED_CONF = Path("/etc/nginx/snippets/stonepi-world-embed.conf")
+_LIVE_ANCESTORS_RE = re.compile(r'add_header\s+Content-Security-Policy\s+"[^"]*?frame-ancestors\s+([^;"]*)')
+
+
+def live_embed_origins(path: Path | None = None) -> list[str] | None:
+    """Origins nginx is serving now (from the snippet the helper writes), or None when the
+    file is missing or unreadable (run-dev, or an install from before the snippets)."""
+    try:
+        text = (path or LIVE_EMBED_CONF).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    match = _LIVE_ANCESTORS_RE.search(text)
+    if not match:
+        return None
+    return normalize_embed_origins([p for p in match.group(1).split() if p != "'self'"])
 
 
 def _normalize(raw: dict[str, Any] | None) -> dict[str, Any]:

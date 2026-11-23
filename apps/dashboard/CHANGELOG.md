@@ -5,7 +5,11 @@
 ### Added
 - **Homepage embed origin(s)** on Settings → Pixel World (backlog U50). One origin per line
   (`http://host:port`); saving writes nginx `frame-ancestors` via `stonepi-world-embed-helper`
-  and reloads nginx on the Pi. Empty = this Pi only (`'self'`).
+  and reloads nginx on the Pi. Empty = this Pi only (`'self'`). A pasted page address keeps only
+  its origin (`http://host:3000/#world` → `http://host:3000`); anything that is not an http(s)
+  address is refused with an error instead of being dropped (which used to empty the list and
+  block Homepage). Save also re-applies the list when nginx serves something else than Settings
+  (read from `/etc/nginx/snippets/stonepi-world-embed.conf`), so the two cannot stay out of step.
 - **Car Thing surface + internal town state** (F19): Settings → Pixel World → **Car Thing** is a
   real toggle; signed `GET /api/internal/world/state` returns the house view for the panel Idle
   style and full-page widget (honours enabled + `surfaces.carthing`). Saving only rewrites nginx

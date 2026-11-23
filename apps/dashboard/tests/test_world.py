@@ -166,8 +166,56 @@ def test_normalize_embed_origins():
         "http://192.168.1.50:3000",
         "https://home.local",
     ]
-    assert world.normalize_embed_origins("http://evil.example/path") == []
+    # A pasted page address keeps only its origin (all the browser compares).
+    assert world.normalize_embed_origins("http://192.168.1.50:3000/#world") == ["http://192.168.1.50:3000"]
+    assert world.normalize_embed_origins("http://host.lan/path?q=1") == ["http://host.lan"]
     assert world.normalize_embed_origins("ftp://192.168.0.1") == []
+    assert world.parse_embed_origins("192.168.1.50:3000\nhttp://ok.lan") == (["http://ok.lan"], ["192.168.1.50:3000"])
+    assert world.parse_embed_origins("http://bad host") == (["http://bad"], ["host"])  # split on spaces
+    assert world.parse_embed_origins("http://x.lan:99999") == ([], ["http://x.lan:99999"])
+
+
+def test_live_embed_origins_reads_the_helper_snippet(tmp_path):
+    conf = tmp_path / "stonepi-world-embed.conf"
+    assert world.live_embed_origins(conf) is None  # missing (run-dev)
+    conf.write_text(
+        "# cross-origin iframe; CSP frame-ancestors is the allowlist.\n"
+        "location ^~ /world {\n"
+        "    add_header Content-Security-Policy \"default-src 'self'; frame-ancestors 'self' "
+        "http://192.168.1.50:3000 https://home.lan:8443; form-action 'self'\" always;\n}\n",
+        encoding="utf-8",
+    )
+    assert world.live_embed_origins(conf) == ["http://192.168.1.50:3000", "https://home.lan:8443"]
+    conf.write_text(
+        "location ^~ /world {\n    add_header Content-Security-Policy \"frame-ancestors 'self'; x\" always;\n}\n",
+        encoding="utf-8",
+    )
+    assert world.live_embed_origins(conf) == []
+
+
+def test_settings_world_save_fixes_drift_and_refuses_bad_lines(admin_client, tmp_world, monkeypatch):
+    calls = []
+    monkeypatch.setattr(world, "apply_embed_origins", lambda origins=None: calls.append(list(origins or [])) or (True, "ok"))
+    form = {"csrf_token": CSRF, "action": "save", "enabled": "1", "surface_homepage": "1"}
+    world.save_settings({"embed_origins": ["http://192.168.1.50:3000"]})
+
+    # Settings already hold the origin but nginx serves 'self' only: Save must re-apply.
+    monkeypatch.setattr(world, "live_embed_origins", lambda path=None: [])
+    resp = admin_client.post("/settings/world", data={**form, "embed_origins": "http://192.168.1.50:3000"})
+    assert resp.status_code == 303 and "err=" not in resp.headers["location"]
+    assert calls == [["http://192.168.1.50:3000"]]
+
+    # In sync: no helper call.
+    calls.clear()
+    monkeypatch.setattr(world, "live_embed_origins", lambda path=None: ["http://192.168.1.50:3000"])
+    admin_client.post("/settings/world", data={**form, "embed_origins": "http://192.168.1.50:3000/#world"})
+    assert calls == []
+
+    # A line that is not an address is refused, nothing saved, nginx untouched.
+    resp = admin_client.post("/settings/world", data={**form, "embed_origins": "192.168.1.50:3000"})
+    assert "err=" in resp.headers["location"] and "Not+a+web+address" in resp.headers["location"].replace("%20", "+")
+    assert calls == []
+    assert world.load_settings()["embed_origins"] == ["http://192.168.1.50:3000"]
 
 
 def test_settings_world_save_and_mint(admin_client, tmp_world, monkeypatch):
@@ -187,7 +235,7 @@ def test_settings_world_save_and_mint(admin_client, tmp_world, monkeypatch):
             "reduced_motion": "1",
             "surface_homepage": "1",
             "surface_carthing": "1",
-            "embed_origins": "http://192.168.1.50:3000\nhttps://bad.example/path",
+            "embed_origins": "http://192.168.1.50:3000\nhttp://192.168.1.50:3000/#world",
         },
     )
     assert resp.status_code == 303 and "tab=world" in resp.headers["location"]
