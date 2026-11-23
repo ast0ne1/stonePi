@@ -16,7 +16,14 @@ UI_KEYS = (
     "device_hostname",
     "github_repo",
     "https_enabled",
+    "remote_access",
+    "upload_max_mb",
 )
+
+# Upload body limit (U44). Hard ceiling so a bad setting cannot blow the Pi.
+UPLOAD_MAX_MB_DEFAULT = 100
+UPLOAD_MAX_MB_MIN = 10
+UPLOAD_MAX_MB_CEILING = 512
 
 
 def _env_value(key: str) -> str:
@@ -93,6 +100,48 @@ def https_enabled(db: Session | None) -> bool:
     if db is None:
         return False
     return get_value(db, "https_enabled") == "1"
+
+
+def remote_access_allowed(db: Session | None) -> bool:
+    """When False, FileServe refuses clients outside the private LAN (U46). Default on."""
+    if db is None:
+        return True
+    value = get_value(db, "remote_access")
+    if value == "":
+        return True
+    return value == "1"
+
+
+def set_remote_access(db: Session, allowed: bool) -> None:
+    set_value(db, "remote_access", "1" if allowed else "0")
+
+
+def normalize_upload_max_mb(raw) -> int:
+    """Clamp to 10–512 MB; bad input → default 100."""
+    try:
+        value = int(str(raw or "").strip())
+    except (TypeError, ValueError):
+        return UPLOAD_MAX_MB_DEFAULT
+    return max(UPLOAD_MAX_MB_MIN, min(UPLOAD_MAX_MB_CEILING, value))
+
+
+def upload_max_mb(db: Session | None) -> int:
+    if db is None:
+        return UPLOAD_MAX_MB_DEFAULT
+    value = get_value(db, "upload_max_mb")
+    if value == "":
+        return UPLOAD_MAX_MB_DEFAULT
+    return normalize_upload_max_mb(value)
+
+
+def upload_max_bytes(db: Session | None) -> int:
+    return upload_max_mb(db) * 1024 * 1024
+
+
+def set_upload_max_mb(db: Session, mb: int) -> int:
+    cleaned = normalize_upload_max_mb(mb)
+    set_value(db, "upload_max_mb", str(cleaned))
+    return cleaned
 
 
 def set_https_enabled(db: Session, enabled: bool) -> None:

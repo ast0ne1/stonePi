@@ -16,8 +16,9 @@ from werkzeug.datastructures import FileStorage
 
 from app.auth import password_matches
 from app.config import HOSTED_DIR
-from app.models import Page, User, utcnow
+from app.models import Page, PageShare, User, utcnow
 from app.services import passwords
+from app.services import settings as settings_svc
 
 RESERVED_SLUGS = {
     "login",
@@ -28,6 +29,7 @@ RESERVED_SLUGS = {
     "settings",
     "browse",
     "u",
+    "page-login",
     "manifest.webmanifest",
     "favicon.ico",
 }
@@ -41,7 +43,8 @@ PUBLIC_FILES = {"html": STORED_HTML, "pdf": STORED_PDF, "docx": STORED_PREVIEW, 
 SOURCE_FILES = {"html": STORED_HTML, "pdf": STORED_PDF, "docx": STORED_DOCX, "site": STORED_HTML}
 MAX_DESCRIPTION = 280
 MAX_ZIP_FILES = 2500
-MAX_ZIP_UNCOMPRESSED = 200 * 1024 * 1024
+# Hard ceiling matches U44 upload ceiling; prepare_upload also clamps to the live setting.
+MAX_ZIP_UNCOMPRESSED = settings_svc.UPLOAD_MAX_MB_CEILING * 1024 * 1024
 MIME_TYPES = {
     "html": "text/html; charset=utf-8",
     "pdf": "application/pdf",
@@ -148,6 +151,7 @@ def get_by_slug(db: Session, slug: str) -> Page | None:
 
 
 def list_pages(db: Session, *, viewer: User, owner_id: int | None = None) -> list[Page]:
+    """Pages the viewer owns (or all for admin). Shared-with-me is ``list_shared_pages``."""
     query = db.query(Page).join(User, Page.user_id == User.id)
     if viewer.is_admin:
         if owner_id is not None:
@@ -157,11 +161,25 @@ def list_pages(db: Session, *, viewer: User, owner_id: int | None = None) -> lis
     return [page for page in query.order_by(Page.created_at.desc()).all() if not is_expired(page)]
 
 
+def list_shared_pages(db: Session, *, viewer: User) -> list[Page]:
+    """Pages shared with this person (not owned by them)."""
+    if viewer.is_admin:
+        return []
+    rows = (
+        db.query(Page)
+        .join(PageShare, PageShare.page_id == Page.id)
+        .filter(PageShare.user_id == viewer.id, Page.user_id != viewer.id)
+        .order_by(Page.created_at.desc())
+        .all()
+    )
+    return [page for page in rows if not is_expired(page)]
+
+
 def list_public_pages(db: Session, *, viewer: User | None = None) -> list[Page]:
     """Titles shown on /browse.
 
     - Admin viewer: all enabled, non-expired pages.
-    - Signed-in non-admin: only that user's pages.
+    - Signed-in non-admin: only that user's pages (not shares — Browse stays as before).
     - Anonymous: only household/admin root pages (not /u/{user}/… pages).
     """
     pages = (
@@ -191,10 +209,70 @@ def get_page(db: Session, page_id: int) -> Page | None:
     return db.get(Page, page_id)
 
 
-def can_manage(viewer: User, page: Page) -> bool:
+def can_manage(viewer: User | None, page: Page) -> bool:
+    # Signed in to StonePi without a FileServe row (or deleted): nothing to manage.
+    if viewer is None:
+        return False
     if viewer.is_admin:
         return True
     return page.user_id == viewer.id
+
+
+def can_view(db: Session, viewer: User | None, page: Page) -> bool:
+    """Owner, admin, or share recipient may open without the page password when signed in."""
+    if viewer is None:
+        return False
+    if can_manage(viewer, page):
+        return True
+    return (
+        db.query(PageShare.id)
+        .filter(PageShare.page_id == page.id, PageShare.user_id == viewer.id)
+        .first()
+        is not None
+    )
+
+
+def list_share_recipients(db: Session, page: Page) -> list[User]:
+    rows = (
+        db.query(User)
+        .join(PageShare, PageShare.user_id == User.id)
+        .filter(PageShare.page_id == page.id)
+        .order_by(User.username.asc())
+        .all()
+    )
+    return list(rows)
+
+
+def share_page(db: Session, page: Page, user: User) -> PageShare:
+    if user.id == page.user_id:
+        raise ValueError("You already own this page.")
+    if user.is_admin:
+        raise ValueError("Admins can already open every page.")
+    existing = (
+        db.query(PageShare)
+        .filter(PageShare.page_id == page.id, PageShare.user_id == user.id)
+        .one_or_none()
+    )
+    if existing is not None:
+        return existing
+    row = PageShare(page_id=page.id, user_id=user.id)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def unshare_page(db: Session, page: Page, user_id: int) -> bool:
+    row = (
+        db.query(PageShare)
+        .filter(PageShare.page_id == page.id, PageShare.user_id == int(user_id))
+        .one_or_none()
+    )
+    if row is None:
+        return False
+    db.delete(row)
+    db.commit()
+    return True
 
 
 def public_filename(page: Page) -> str:
@@ -356,7 +434,8 @@ def _unwrap_single_root(files: dict[str, bytes]) -> dict[str, bytes]:
     return {path[len(root) + 1 :]: data for path, data in files.items() if path.startswith(root + "/")}
 
 
-def extract_site_zip(data: bytes) -> dict[str, bytes]:
+def extract_site_zip(data: bytes, *, max_uncompressed: int | None = None) -> dict[str, bytes]:
+    limit = MAX_ZIP_UNCOMPRESSED if max_uncompressed is None else max(1, min(int(max_uncompressed), MAX_ZIP_UNCOMPRESSED))
     try:
         archive = zipfile.ZipFile(BytesIO(data))
     except zipfile.BadZipFile as exc:
@@ -371,11 +450,11 @@ def extract_site_zip(data: bytes) -> dict[str, bytes]:
             name = _normalize_zip_member(info.filename)
             if name is None:
                 continue
-            if info.file_size < 0 or total + info.file_size > MAX_ZIP_UNCOMPRESSED:
+            if info.file_size < 0 or total + info.file_size > limit:
                 raise ValueError("That zip is too large when unpacked.")
             payload = archive.read(info)
             total += len(payload)
-            if total > MAX_ZIP_UNCOMPRESSED:
+            if total > limit:
                 raise ValueError("That zip is too large when unpacked.")
             files[name] = payload
     if not files:
@@ -388,7 +467,7 @@ def extract_site_zip(data: bytes) -> dict[str, bytes]:
     return files
 
 
-def prepare_upload(upload: FileStorage, title: str) -> PreparedUpload:
+def prepare_upload(upload: FileStorage, title: str, *, max_bytes: int | None = None) -> PreparedUpload:
     filename = _original_name(upload)
     if not filename:
         raise ValueError("Choose an HTML, PDF, Word, or zip file.")
@@ -405,7 +484,7 @@ def prepare_upload(upload: FileStorage, title: str) -> PreparedUpload:
     if suffix == ".pdf":
         return PreparedUpload(filename=filename, page_type="pdf", source_name=STORED_PDF, source_bytes=data)
     if suffix == ".zip":
-        site_files = extract_site_zip(data)
+        site_files = extract_site_zip(data, max_uncompressed=max_bytes)
         return PreparedUpload(
             filename=filename,
             page_type="site",
@@ -516,7 +595,7 @@ def create_page(
     if not clean_title:
         raise ValueError("Enter a label.")
     clean_description = _clean_description(description)
-    prepared = prepare_upload(upload, clean_title)
+    prepared = prepare_upload(upload, clean_title, max_bytes=settings_svc.upload_max_bytes(db))
     clean_slug = resolve_slug(clean_title, slug)
     if _slug_taken(db, owner, clean_slug):
         raise ValueError("That URL is already in use.")
@@ -610,7 +689,7 @@ def update_page(
         raise ValueError("That URL is already in use.")
     prepared = None
     if upload is not None and _original_name(upload):
-        prepared = prepare_upload(upload, clean_title)
+        prepared = prepare_upload(upload, clean_title, max_bytes=settings_svc.upload_max_bytes(db))
     old_slug = page.slug
     relocated = False
     try:

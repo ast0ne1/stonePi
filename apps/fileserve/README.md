@@ -55,7 +55,9 @@ The header carries the shared StonePi tools: notifications bell, app switcher (r
 - `index.html` at the zip root, or inside one top-level folder (unwrapped).
 - One Hosted Pages card per Site — not one card per file.
 - Relative asset paths only; opening `/slug` redirects to `/slug/`.
-- Upload limits and unsafe-path rejection apply (see app Settings / errors). Request body limit is 100 MB.
+- Upload limits and unsafe-path rejection apply (see app Settings / errors). Request body limit
+  defaults to 100 MB and is configurable in Settings → Device (10–512 MB); Site zip unpack uses
+  the same cap (hard ceiling 512 MB).
 - Hosted responses (including page Basic-auth 401s) keep the opaque CSP sandbox and send CORS: `Access-Control-Allow-Origin` is `null` when `Origin` is `null`, otherwise `*`, plus `Cross-Origin-Resource-Policy: cross-origin`, so games can fetch sibling WAD/WASM/data files without gaining StonePi cookies.
 - Sample HTML games: `games/` + `games/README.md`; pack with `python games/pack.py <name>`.
 

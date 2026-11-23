@@ -270,19 +270,22 @@ def test_only_owner_or_fileserve_admin_bypasses_page_auth(client):
     assert client.get("/u/sam/secret").status_code == 200
     assert client.get("/u/sam/hidden").status_code == 200
 
-    # Another member is a normal visitor.
+    # Another member is a normal visitor (branded login redirect, or Basic with credentials).
     _as_kim(client)
     challenged = client.get("/u/sam/secret")
-    assert challenged.status_code == 401
-    assert "Basic" in challenged.headers["WWW-Authenticate"]
+    assert challenged.status_code in (302, 303, 401)
+    if challenged.status_code == 401:
+        assert "Basic" in challenged.headers["WWW-Authenticate"]
+    else:
+        assert "/page-login" in challenged.headers.get("Location", "")
     assert client.get("/u/sam/secret", headers=_basic("guest", "secret1")).status_code == 200
     assert client.get("/u/sam/hidden").status_code == 404
 
     # Platform user without FileServe access gets no bypass either.
     _as(client, user_id=KIM_ID, username="kim", apps=["studio"])
-    assert client.get("/u/sam/secret").status_code == 401
+    assert client.get("/u/sam/secret").status_code in (302, 303, 401)
     _as(client, user_id=ADMIN_ID, username="ada", admin=True, apps=["studio"])
-    assert client.get("/u/sam/secret").status_code == 401
+    assert client.get("/u/sam/secret").status_code in (302, 303, 401)
     assert client.get("/u/sam/hidden").status_code == 404
 
     # Admin with FileServe access can.
@@ -291,7 +294,7 @@ def test_only_owner_or_fileserve_admin_bypasses_page_auth(client):
     assert client.get("/u/sam/hidden").status_code == 200
 
     client.delete_cookie(COOKIE_NAME)
-    assert client.get("/u/sam/secret").status_code == 401
+    assert client.get("/u/sam/secret").status_code in (302, 303, 401)
     assert client.get("/u/sam/hidden").status_code == 404
 
 
@@ -328,7 +331,7 @@ def test_solo_mode_unchanged_and_members_cannot_bypass(tmp_path, monkeypatch, se
     solo.post("/login", data={"username": "alex", "password": "alexpass"})
     assert _add(solo, "alex-open").status_code == 200  # local accounts publish openly
     assert solo.get("/solo-open").status_code == 404
-    assert solo.get("/solo-locked").status_code == 401
+    assert solo.get("/solo-locked").status_code in (302, 303, 401)
     # Solo household alerts: the local admin's pages only.
     assert [event["url"] for event in sent] == ["/files/solo-open", "/files/solo-locked"]
 

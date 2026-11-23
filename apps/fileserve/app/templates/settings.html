@@ -111,6 +111,18 @@
         <input type="text" name="instance_name" value="{{ instance_name }}" autocomplete="off" placeholder="Home or Work" />
       </label>
       <p class="hint">Shown in the browser tab and home-screen name so you can tell this copy from another.</p>
+      <label class="check-row">
+        <input type="checkbox" name="remote_access" value="1"{% if remote_access %} checked{% endif %} />
+        <span>
+          <strong>Allow access outside the private LAN</strong>
+          <span class="hint">When off, FileServe and hosted pages refuse Tailscale and other non-LAN clients (even if Tailscale Serve is on). Home Wi‑Fi still works. If you're using FileServe over Tailscale right now, saving with this off locks you out until you're back on the home network.</span>
+        </span>
+      </label>
+      <label>
+        Upload size limit (MB)
+        <input type="number" name="upload_max_mb" value="{{ upload_max_mb }}" min="{{ upload_max_mb_min }}" max="{{ upload_max_mb_ceiling }}" step="1" required />
+      </label>
+      <p class="hint">Largest file or Site zip you can upload ({{ upload_max_mb_min }}–{{ upload_max_mb_ceiling }} MB; starts at 100). Saving updates FileServe and nginx on the Pi together.</p>
       {% if not platform_managed %}
       <label class="check-row">
         <input type="checkbox" name="https_enabled" value="1"{% if https_enabled %} checked{% endif %} />

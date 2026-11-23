@@ -47,7 +47,7 @@ from stonepi_auth.http import portal_home_url
 from app.config import BACKUPS_DIR, DATA_DIR, HOSTED_DIR, UPDATES_DIR, env
 from app.db import init_db
 from app import db as database
-from app.services import backup, hostname, pages as pages_svc, qrcode, settings, tls, update
+from app.services import access, backup, hostname, pages as pages_svc, qrcode, settings, tls, update, upload_limit
 from app.services import capabilities, fetch_proxy, users as users_svc
 
 logging.basicConfig(level=logging.INFO)
@@ -78,7 +78,7 @@ SETTINGS_LEDES = {
 SETTINGS_SAVE_TABS = {"device", "update"}
 SETTINGS_HUB_LEDE = "Hosting, access, and this copy of FileServe."
 SETTINGS_HUB_SUBTEXTS = {
-    "device": "Name, password, and LAN HTTPS.",
+    "device": "Name, password, remote access, and LAN HTTPS.",
     "notifications": "Alerts when a page is published.",
     "users": "Household accounts.",
     "backup": "Download or restore pages.",
@@ -176,7 +176,8 @@ def create_app(config: dict | None = None) -> Flask:
     add_brand_fonts_route(app)  # /assets/fonts when reached directly (run-dev); nginx serves it on the Pi
     app.config["SECRET_KEY"] = extra.get("SECRET_KEY") or session_secret()
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=14)
-    app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
+    # Default until the first request loads Settings (U44); before_request keeps it in sync.
+    app.config["MAX_CONTENT_LENGTH"] = settings.UPLOAD_MAX_MB_DEFAULT * 1024 * 1024
     if extra.get("TESTING"):
         app.config["TESTING"] = True
         app.config["WTF_CSRF_ENABLED"] = False
@@ -213,9 +214,12 @@ def create_app(config: dict | None = None) -> Flask:
     def _open_db():
         path = request.path or ""
         pfx = (env.stonepi_prefix or "").rstrip("/")
+        bare = path[len(pfx) :] if pfx and path.startswith(pfx) else path
         if (
             path.startswith("/static")
             or path.startswith("/favicon")
+            or bare.startswith("/static")
+            or bare.startswith("/favicon")
             or (pfx and (path.startswith(f"{pfx}/static") or path.startswith(f"{pfx}/favicon")))
         ):
             g.csrf_token = csrf_from_request(request.cookies)
@@ -224,6 +228,17 @@ def create_app(config: dict | None = None) -> Flask:
             init_db()
         g.db = database.SessionLocal()
         g.csrf_token = csrf_from_request(request.cookies)
+        # U44: Flask body cap follows Settings (nginx /files/ is synced on save).
+        app.config["MAX_CONTENT_LENGTH"] = settings.upload_max_bytes(g.db)
+        # U46: when remote access is off, refuse clients outside the private LAN.
+        if bare.rstrip("/") in ("/healthz",) or bare.startswith("/healthz"):
+            return
+        if not settings.remote_access_allowed(g.db) and not access.client_is_lan(request):
+            return Response(
+                "FileServe is only available on the home network.\n",
+                403,
+                {"Content-Type": "text/plain; charset=utf-8"},
+            )
 
     @app.teardown_request
     def _close_db(_exc):
@@ -422,10 +437,18 @@ def create_app(config: dict | None = None) -> Flask:
         session["page_reveal"] = reveal
         return reveal
 
-    def _page_unauthorized():
-        return apply_hosted_content_headers(
-            Response("Authentication required.\n", 401, {"WWW-Authenticate": 'Basic realm="FileServe page"'})
-        )
+    def _page_unauthorized(page):
+        """Basic for non-browser clients; branded login for navigations (U48)."""
+        if access.wants_basic_auth(request):
+            return apply_hosted_content_headers(
+                Response(
+                    "Authentication required.\n",
+                    401,
+                    {"WWW-Authenticate": 'Basic realm="FileServe page"'},
+                )
+            )
+        next_path = page.public_path if page is not None else request.path
+        return redirect(url_for("page_login", next=next_path, page_id=page.id if page else None))
 
     def _require_page(page_id: int):
         page = pages_svc.get_page(g.db, page_id)
@@ -440,17 +463,26 @@ def create_app(config: dict | None = None) -> Flask:
             abort(403)
         return page, viewer
 
-    def _bypasses_page_auth(page) -> bool:
-        """Owner, or an admin with FileServe access, previews disabled/protected pages.
+    def _require_viewable_page(page_id: int):
+        page = _require_page(page_id)
+        viewer = _require_viewer()
+        if not pages_svc.can_view(g.db, viewer, page):
+            abort(403)
+        return page, viewer
 
-        Any other signed-in household member is a normal visitor here.
-        """
+    def _bypasses_page_auth(page) -> bool:
+        """Signed-in viewers who may view the page skip the page password (U47/U48)."""
         if not is_signed_in():
             return False
         viewer = current_user(g.db)
-        if viewer is None:
+        return pages_svc.can_view(g.db, viewer, page)
+
+    def _can_preview_disabled(page) -> bool:
+        """Only owners/admins may open an Off page; share recipients may not."""
+        if not is_signed_in():
             return False
-        return page.user_id == viewer.id or viewer.is_admin
+        viewer = current_user(g.db)
+        return pages_svc.can_manage(viewer, page)
 
     def _authorize_public_page(page):
         # Expired pages 404 straight away; the purge timer deletes them later.
@@ -458,15 +490,21 @@ def create_app(config: dict | None = None) -> Flask:
             abort(404)
         if page.enabled and not page.is_protected:
             return None
-        bypass = _bypasses_page_auth(page)
-        if not page.enabled and not bypass:
+        # Off pages: owner/admin preview only (U47 shares stay read-only of On pages).
+        if not page.enabled and not _can_preview_disabled(page):
             abort(404)
+        bypass = _bypasses_page_auth(page)
         if page.is_protected and not bypass:
+            if access.page_authorized_in_session(session, page.id):
+                return None
             auth = request.authorization
-            username = auth.username if auth else ""
-            password = auth.password if auth else ""
-            if not pages_svc.credentials_allowed(page, username, password):
-                return _page_unauthorized()
+            if auth is not None or access.wants_basic_auth(request):
+                username = auth.username if auth else ""
+                password = auth.password if auth else ""
+                if not pages_svc.credentials_allowed(page, username, password):
+                    return _page_unauthorized(page)
+                return None
+            return _page_unauthorized(page)
         return None
 
     def _serve_hosted_page(page, *, asset: str = ""):
@@ -604,13 +642,67 @@ def create_app(config: dict | None = None) -> Flask:
             return jsonify({"ok": True, "message": "Signed out.", "reauth": True})
         return redirect(target)
 
-    def _render_pages(**extra):
-        viewer = _require_viewer()
+    def _resolve_page_login_target():
+        """Page for /page-login from page_id or next path."""
+        raw_id = request.values.get("page_id")
+        if raw_id and str(raw_id).isdigit():
+            page = pages_svc.get_page(g.db, int(raw_id))
+            if page is not None and not pages_svc.is_expired(page):
+                return page
+        nxt = safe_next(request.values.get("next") or "", default="")
+        if not nxt:
+            return None
+        path = nxt.split("?", 1)[0].rstrip("/") or "/"
+        pfx = (env.stonepi_prefix or "").rstrip("/")
+        if pfx and path.startswith(pfx):
+            path = path[len(pfx) :] or "/"
+        if path.startswith("/u/"):
+            parts = path.strip("/").split("/")
+            if len(parts) >= 3:
+                return pages_svc.get_user_page(g.db, parts[1], parts[2])
+        slug = path.lstrip("/")
+        if slug and "/" not in slug:
+            return pages_svc.get_root_by_slug(g.db, slug)
+        return None
+
+    @app.route("/page-login", methods=["GET", "POST"])
+    def page_login():
+        """Branded gate for password-protected hosted pages (U48)."""
+        page = _resolve_page_login_target()
+        if page is None or pages_svc.is_expired(page) or not page.is_protected:
+            abort(404)
+        if not page.enabled and not _can_preview_disabled(page):
+            abort(404)
+        next_path = page.public_path
+        error = None
+        username = ""
+        if is_signed_in() and _bypasses_page_auth(page):
+            return redirect(next_path)
+        if access.page_authorized_in_session(session, page.id):
+            return redirect(next_path)
+        if request.method == "POST":
+            denied = _require_csrf(url_for("page_login", next=next_path, page_id=page.id))
+            if denied is not None:
+                return denied
+            username = (request.form.get("username") or "").strip()
+            password = request.form.get("password") or ""
+            if pages_svc.credentials_allowed(page, username, password):
+                access.mark_page_authorized(session, page.id)
+                return redirect(next_path)
+            error = "Wrong username or password."
+        return render_template(
+            "page_login.html",
+            error=error,
+            username=username,
+            next=next_path,
+            page_id=page.id,
+            page_title=page.title,
+        )
+
+    def _page_card_items(pages_list, *, viewer):
         share_url = hostname.get_share_url(g.db)
-        owner_id = _owner_filter_id(request.args.get("user")) if is_admin() else None
-        listed = pages_svc.list_pages(g.db, viewer=viewer, owner_id=owner_id)
         items = []
-        for page in listed:
+        for page in pages_list:
             path = page.public_path.lstrip("/")
             url = qrcode.page_url(share_url, path)
             items.append(
@@ -618,16 +710,45 @@ def create_app(config: dict | None = None) -> Flask:
                     "page": page,
                     "url": url,
                     "qr_png": qrcode.png_data_uri(url),
+                    "shared": False,
+                    "share_recipients": pages_svc.list_share_recipients(g.db, page)
+                    if pages_svc.can_manage(viewer, page)
+                    else [],
                 }
             )
+        return items
+
+    def _render_pages(**extra):
+        viewer = _require_viewer()
+        share_url = hostname.get_share_url(g.db)
+        owner_id = _owner_filter_id(request.args.get("user")) if is_admin() else None
+        listed = pages_svc.list_pages(g.db, viewer=viewer, owner_id=owner_id)
+        items = _page_card_items(listed, viewer=viewer)
+        shared_items = []
+        if not is_admin():
+            for page in pages_svc.list_shared_pages(g.db, viewer=viewer):
+                path = page.public_path.lstrip("/")
+                url = qrcode.page_url(share_url, path)
+                shared_items.append(
+                    {
+                        "page": page,
+                        "url": url,
+                        "qr_png": qrcode.png_data_uri(url),
+                        "shared": True,
+                        "share_recipients": [],
+                    }
+                )
+        household = [u for u in users_svc.list_users(g.db) if not u.is_admin and u.id != viewer.id]
         payload = {
             "pages": items,
+            "shared_pages": shared_items,
             "active": "pages",
             "share_url": share_url,
             "reveal": session.pop("page_reveal", None),
             "filter_users": users_svc.list_users(g.db) if is_admin() else [],
             "filter_user_id": owner_id,
             "current_user_is_admin": is_admin(),
+            "household_users": household,
         }
         payload.update(extra)
         return render_template("pages.html", **payload)
@@ -818,7 +939,7 @@ def create_app(config: dict | None = None) -> Flask:
     @app.get("/admin/qr/<int:page_id>.png")
     @login_required
     def download_qr(page_id: int):
-        page, _viewer = _require_managed_page(page_id)
+        page, _viewer = _require_viewable_page(page_id)
         share_url = hostname.get_share_url(g.db)
         url = qrcode.page_url(share_url, page.public_path)
         png = qrcode.png_bytes(url)
@@ -834,7 +955,7 @@ def create_app(config: dict | None = None) -> Flask:
     @app.get("/admin/qr/<int:page_id>/print")
     @login_required
     def print_qr(page_id: int):
-        page, _viewer = _require_managed_page(page_id)
+        page, _viewer = _require_viewable_page(page_id)
         share_url = hostname.get_share_url(g.db)
         url = qrcode.page_url(share_url, page.public_path)
         return render_template(
@@ -876,6 +997,40 @@ def create_app(config: dict | None = None) -> Flask:
         except ValueError as exc:
             return json_or_redirect(str(exc), url_for("pages_list"), error=True)
         return json_or_redirect(f"Removed {page.title}.", url_for("pages_list"))
+
+    @app.post("/admin/share/<int:page_id>")
+    @login_required
+    def share_page(page_id: int):
+        """Share a hosted page with another household user (U47)."""
+        denied = _require_csrf(url_for("pages_list"))
+        if denied is not None:
+            return denied
+        page, _viewer = _require_managed_page(page_id)
+        raw = (request.form.get("user_id") or "").strip()
+        if not raw.isdigit():
+            return json_or_redirect("Pick someone to share with.", url_for("pages_list"), error=True)
+        user = users_svc.get_user(g.db, int(raw))
+        if user is None or not user.active:
+            return json_or_redirect("That person was not found.", url_for("pages_list"), error=True)
+        try:
+            pages_svc.share_page(g.db, page, user)
+        except ValueError as exc:
+            return json_or_redirect(str(exc), url_for("pages_list"), error=True)
+        return json_or_redirect(f"Shared {page.title} with {user.username}.", url_for("pages_list"))
+
+    @app.post("/admin/unshare/<int:page_id>")
+    @login_required
+    def unshare_page(page_id: int):
+        denied = _require_csrf(url_for("pages_list"))
+        if denied is not None:
+            return denied
+        page, _viewer = _require_managed_page(page_id)
+        raw = (request.form.get("user_id") or "").strip()
+        if not raw.isdigit():
+            return json_or_redirect("Pick someone to remove.", url_for("pages_list"), error=True)
+        if not pages_svc.unshare_page(g.db, page, int(raw)):
+            return json_or_redirect("That share was already gone.", url_for("pages_list"), error=True)
+        return json_or_redirect(f"Stopped sharing {page.title}.", url_for("pages_list"))
 
     @app.post("/api/studio/publish")
     @login_required
@@ -996,6 +1151,10 @@ def create_app(config: dict | None = None) -> Flask:
             latest_backup=latest,
             share_url=hostname.get_share_url(g.db),
             https_enabled=https_on,
+            remote_access=settings.remote_access_allowed(g.db),
+            upload_max_mb=settings.upload_max_mb(g.db),
+            upload_max_mb_min=settings.UPLOAD_MAX_MB_MIN,
+            upload_max_mb_ceiling=settings.UPLOAD_MAX_MB_CEILING,
             tls_status=tls.certificate_status(g.db) if admin else None,
             tls_download_url=url_for("download_root_ca") if admin else "",
             https_share_url=hostname.get_share_url(g.db) if https_on else "",
@@ -1035,20 +1194,46 @@ def create_app(config: dict | None = None) -> Flask:
             flash(message, "error")
             return redirect(settings_path(tab))
 
-        if changing_password and not platform_managed:
+        # Check everything that can be refused before saving anything, so a failed save never
+        # leaves half the form applied.
+        if changing_password and platform_managed:
+            return fail("Change your password in StonePi → Settings → General.")
+        if changing_password:
             if not password_matches(viewer.password_hash, current_password):
                 return fail("Current password is incorrect.")
             if new_password != new_password_confirm:
                 return fail("New passwords do not match.")
             if len(new_password) < 4:
                 return fail("New password must be at least 4 characters.")
+        if admin and not platform_managed and request.form.get("https_enabled") == "1":
+            # Create (or reuse) the LAN certificate now: it can fail on a full disk, and
+            # making it does not change any setting.
+            try:
+                tls.ensure_certificate(g.db)
+            except Exception:
+                logging.getLogger("fileserve").exception("TLS certificate generation failed")
+                return fail("Could not create the local HTTPS certificate. Check disk space and try again.")
+
+        if admin:
+            # Upload limit next (U44): the only step that can fail outside FileServe (nginx via
+            # the root helper), so password, HTTPS, name and remote access are not saved when it
+            # does. The helper, and its nginx reload, only runs when the value changes.
+            upload_mb = settings.normalize_upload_max_mb(
+                request.form.get("upload_max_mb") or settings.upload_max_mb(g.db)
+            )
+            if upload_mb != settings.upload_max_mb(g.db):
+                ok_nginx, nginx_detail = upload_limit.apply_upload_max_mb(upload_mb)
+                if not ok_nginx:
+                    return fail(nginx_detail or "Could not update the nginx upload limit.")
+                settings.set_upload_max_mb(g.db, upload_mb)
+            app.config["MAX_CONTENT_LENGTH"] = upload_mb * 1024 * 1024
+
+        if changing_password:
             try:
                 users_svc.update_user(g.db, viewer, new_password=new_password)
             except ValueError as exc:
                 return fail(str(exc))
             reauth = True
-        elif changing_password and platform_managed:
-            return fail("Change your password in StonePi → Settings → General.")
 
         turning_https_on = False
         turning_https_off = False
@@ -1060,12 +1245,7 @@ def create_app(config: dict | None = None) -> Flask:
 
             if not platform_managed:
                 if want_https:
-                    try:
-                        tls.ensure_certificate(g.db)
-                    except Exception:
-                        logging.getLogger("fileserve").exception("TLS certificate generation failed")
-                        return fail("Could not create the local HTTPS certificate. Check disk space and try again.")
-                    settings.set_https_enabled(g.db, True)
+                    settings.set_https_enabled(g.db, True)  # certificate made in the checks above
                 else:
                     settings.set_https_enabled(g.db, False)
 
@@ -1074,6 +1254,8 @@ def create_app(config: dict | None = None) -> Flask:
                 settings.set_value(g.db, "instance_name", instance_name[:80])
             else:
                 settings.clear_value(g.db, "instance_name")
+
+            settings.set_remote_access(g.db, request.form.get("remote_access") == "1")
 
             if not platform_managed:
                 github_repo = request.form.get("github_repo") or ""
@@ -1328,7 +1510,7 @@ def create_app(config: dict | None = None) -> Flask:
             page = pages_svc.get_user_page(g.db, parts[1], parts[2])
         else:
             page = None
-        if page is None or pages_svc.is_expired(page) or (not page.enabled and not _bypasses_page_auth(page)):
+        if page is None or pages_svc.is_expired(page) or (not page.enabled and not _can_preview_disabled(page)):
             abort(404)
         frame_src = page.public_path + ("/" if page.page_type == "site" else "")
         return render_template("viewer.html", page=page, frame_src=frame_src)

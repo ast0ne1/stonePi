@@ -4,10 +4,34 @@ Current version is **0.0.9**.
 
 ## Unreleased
 
+### Added
+- **Upload size limit** (backlog U44): Settings → Device sets the largest upload in MB (10–512,
+  default 100). Flask and nginx `/files/` stay in sync via `stonepi-fileserve-upload-helper`
+  (nginx applied before the DB write). Site zip unpack uses the same cap (ceiling 512 MB).
+- **Branded page login** (backlog U48): password-protected hosted pages open a StonePi-styled
+  Open form in the browser instead of the system Basic popup. Non-browser / game clients still
+  get HTTP Basic (with the existing CORS behaviour on 401).
+- **Share with household** (backlog U47): owners and admins can share a Hosted Pages card with
+  other FileServe people. Recipients see **Shared with me** (open only; no edit/replace/delete)
+  and skip the page password when signed in.
+- **Allow access outside the private LAN** (backlog U46): Settings → Device toggle (on by
+  default). When off, FileServe and hosted pages refuse non-LAN clients (Tailscale CGNAT and
+  public IPs), including when Tailscale Serve is on.
+
 ### Changed
-- **Upload body limit raised to 100 MB** (Flask `MAX_CONTENT_LENGTH` and nginx `client_max_body_size`), so larger Site zips and game packs can be hosted. A Settings ceiling may come later.
+- **Upload body limit** is no longer hard-coded at 100 MB only — see Upload size limit above.
+- **Settings → Device saves all or nothing:** the password, HTTPS certificate and upload limit are
+  checked first, so a refused save no longer leaves part of the form applied. nginx is only
+  reloaded when the upload limit actually changes. The remote-access hint warns that turning it
+  off while on Tailscale locks you out until you are home.
+- **Locked-down upload helper:** FileServe's only root action is `apply <MB>` on
+  `stonepi-fileserve-upload-helper` (sudoers argument match, caller and range checks, fixed path,
+  journal log), and the service runs in a systemd sandbox. The live limit sits in
+  `/etc/nginx/snippets/` so updates keep it, and a change nginx rejects is rolled back.
 
 ### Fixed
+- Opening a page that is Off while signed in to StonePi without a FileServe account returns 404
+  instead of a server error.
 - **Phone bottom nav:** the bar no longer stacks the home-indicator inset twice; sheets clear the shorter bar.
 
 ### Security

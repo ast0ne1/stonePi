@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -25,6 +25,7 @@ class User(Base):
     auth_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, unique=True)
 
     pages: Mapped[list["Page"]] = relationship(back_populates="owner")
+    page_shares: Mapped[list["PageShare"]] = relationship(back_populates="user")
 
     @property
     def is_admin(self) -> bool:
@@ -69,6 +70,9 @@ class Page(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     owner: Mapped[Optional[User]] = relationship(back_populates="pages")
+    shares: Mapped[list["PageShare"]] = relationship(
+        back_populates="page", cascade="all, delete-orphan"
+    )
 
     @property
     def is_protected(self) -> bool:
@@ -120,6 +124,21 @@ class Page(Base):
         if value.tzinfo is None:
             value = value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc).strftime("%d %b %Y")
+
+
+class PageShare(Base):
+    """Household user who may open a hosted page (read-only on Pages)."""
+
+    __tablename__ = "page_shares"
+    __table_args__ = (UniqueConstraint("page_id", "user_id", name="uq_page_shares_page_user"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    page: Mapped["Page"] = relationship(back_populates="shares")
+    user: Mapped["User"] = relationship(back_populates="page_shares")
 
 
 class Setting(Base):

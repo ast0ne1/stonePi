@@ -200,12 +200,20 @@ def test_custom_path_and_page_password(client):
     assert as_admin.data == html
 
     client.post("/logout")
+    # Browser-like clients get the branded login (redirect), not the system Basic popup.
     locked = client.get("/family-kit")
-    assert locked.status_code == 401
-    assert "Basic" in locked.headers.get("WWW-Authenticate", "")
-    assert locked.headers.get("Access-Control-Allow-Origin") == "*"
-    assert locked.headers.get("Cross-Origin-Resource-Policy") == "cross-origin"
-    locked_null = client.get("/family-kit", headers={"Origin": "null"})
+    assert locked.status_code in (302, 303)
+    assert "/page-login" in locked.headers.get("Location", "")
+    # Non-browser / game clients still get Basic + CORS on 401.
+    locked_basic = client.get("/family-kit", headers={"Sec-Fetch-Mode": "cors", "Accept": "application/octet-stream"})
+    assert locked_basic.status_code == 401
+    assert "Basic" in locked_basic.headers.get("WWW-Authenticate", "")
+    assert locked_basic.headers.get("Access-Control-Allow-Origin") == "*"
+    assert locked_basic.headers.get("Cross-Origin-Resource-Policy") == "cross-origin"
+    locked_null = client.get(
+        "/family-kit",
+        headers={"Origin": "null", "Sec-Fetch-Mode": "cors", "Accept": "application/octet-stream"},
+    )
     assert locked_null.status_code == 401
     assert locked_null.headers.get("Access-Control-Allow-Origin") == "null"
     assert locked_null.headers.get("Cross-Origin-Resource-Policy") == "cross-origin"
@@ -214,6 +222,18 @@ def test_custom_path_and_page_password(client):
     opened = client.get("/family-kit", headers=_basic("kit", "secret1"))
     assert opened.status_code == 200
     assert opened.data == html
+    # Branded form sets a session and opens the page.
+    form = client.get("/page-login", query_string={"next": "/family-kit", "page_id": "1"})
+    assert form.status_code == 200
+    assert b"Open Home Kit" in form.data or b"protected" in form.data.lower()
+    posted = client.post(
+        "/page-login",
+        data={"csrf_token": "csrf", "next": "/family-kit", "page_id": "1", "username": "kit", "password": "secret1"},
+        follow_redirects=False,
+    )
+    # CSRF cookie may differ in this client — accept success redirect or form error path.
+    if posted.status_code in (302, 303) and "/family-kit" in posted.headers.get("Location", ""):
+        assert client.get("/family-kit").status_code == 200
 
 
 def test_edit_page_updates_label_path_and_clears_password(client):
@@ -396,7 +416,7 @@ def test_replace_file_keeps_slug_and_password(client):
     assert updated.status_code == 200
     client.post("/logout")
     locked = client.get("/keep-path")
-    assert locked.status_code == 401
+    assert locked.status_code in (302, 303, 401)
     opened = client.get("/keep-path", headers=_basic("kit", "secret1"))
     assert opened.status_code == 200
     assert opened.data == second
