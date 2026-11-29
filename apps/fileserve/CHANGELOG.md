@@ -1,11 +1,11 @@
 # Changelog
 
-Current version is **0.0.9**.
+Current version is **0.0.10**.
 
-## Unreleased
+## 0.0.10 — 2026-11-29
 
 ### Added
-- **Upload size limit** (backlog U44): Settings → Device sets the largest upload in MB (10–512,
+- **Upload size limit** (backlog U44): Settings → Network sets the largest upload in MB (10–512,
   default 100). Flask and nginx `/files/` stay in sync via `stonepi-fileserve-upload-helper`
   (nginx applied before the DB write). Site zip unpack uses the same cap (ceiling 512 MB).
 - **Branded page login** (backlog U48): password-protected hosted pages open a StonePi-styled
@@ -14,13 +14,13 @@ Current version is **0.0.9**.
 - **Share with household** (backlog U47): owners and admins can share a Hosted Pages card with
   other FileServe people. Recipients see **Shared with me** (open only; no edit/replace/delete)
   and skip the page password when signed in.
-- **Allow access outside the private LAN** (backlog U46): Settings → Device toggle (on by
+- **Allow access outside the private LAN** (backlog U46): Settings → Network toggle (on by
   default). When off, FileServe and hosted pages refuse non-LAN clients (Tailscale CGNAT and
   public IPs), including when Tailscale Serve is on.
 
 ### Changed
 - **Upload body limit** is no longer hard-coded at 100 MB only — see Upload size limit above.
-- **Settings → Device saves all or nothing:** the password, HTTPS certificate and upload limit are
+- **Settings → Network saves all or nothing:** the password, HTTPS certificate and upload limit are
   checked first, so a refused save no longer leaves part of the form applied. nginx is only
   reloaded when the upload limit actually changes. The remote-access hint warns that turning it
   off while on Tailscale locks you out until you are home.
@@ -28,6 +28,8 @@ Current version is **0.0.9**.
   `stonepi-fileserve-upload-helper` (sudoers argument match, caller and range checks, fixed path,
   journal log), and the service runs in a systemd sandbox. The live limit sits in
   `/etc/nginx/snippets/` so updates keep it, and a change nginx rejects is rolled back.
+- **Settings → Network:** the upload size field matches the other fields, and the panel's
+  subtitle names what's on it (instance name, outside access, upload size).
 
 ### Fixed
 - Opening a page that is Off while signed in to StonePi without a FileServe account returns 404

@@ -1,6 +1,6 @@
 # Changelog — Ripple
 
-## Unreleased
+## 0.0.12 — 2026-11-29
 
 ### Added
 - **When it happened** (backlog U35): optional date on new and edit. The feed and family display

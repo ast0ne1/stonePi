@@ -1,6 +1,9 @@
 # Changelog — Studio
 
-## Unreleased
+## 0.0.10 — 2026-11-29
+
+### Changed
+- **Sites Studio builds use classic scripts only** (no `type="module"`, no `crossorigin`), because FileServe loads hosted Sites in a sandbox where modules fail; relative `fetch` of the site's own files still works.
 
 ### Fixed
 - **Phone bottom nav:** the bar no longer stacks the home-indicator inset twice.

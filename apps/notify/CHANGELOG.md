@@ -1,6 +1,6 @@
 # Changelog — Notify
 
-## Unreleased
+## 0.7.0 — 2026-11-29
 
 ### Added
 - **Car Thing Idle → Pixel World** (F19): screensaver style option with a short hint (live town on the panel; turn the surface on under Dashboard → Settings → Pixel World → Car Thing). Optional **StonePi Pixel World title**. Catalog from `stonepi_display` (`pixelworld` saver + full-page widget).

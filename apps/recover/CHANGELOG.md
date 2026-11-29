@@ -1,5 +1,9 @@
 # Changelog — Recover
 
+## 0.7.0 — 2026-11-29
+
+No changes of its own; the version follows the platform.
+
 ## 0.6.0 — 2026-11-01
 
 ### Security

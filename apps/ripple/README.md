@@ -19,6 +19,7 @@ Spec and decisions: [`ideation/ripple.md`](../../ideation/ripple.md) (F16).
 
 - **Anyone granted Ripple** in Dashboard → People can read the feed and post. Access is checked
   on every request, so removing the grant takes effect immediately.
+- **When it happened** (optional, U35): a date on a new or edited post, for news from last weekend. The feed and the family display show that date; the newest post (the hero) is still the one posted last.
 - **Authors** can edit and delete their own posts. **Admins** can edit or delete any post and
   rename the board.
 - **Standalone** (no session secret): everything is allowed and posts are by "You".
@@ -46,6 +47,10 @@ Spec and decisions: [`ideation/ripple.md`](../../ideation/ripple.md) (F16).
     from `POST /api/internal/capture-key` (signed). The key works once, for 120 s, only from
     loopback and never through nginx.
   - **The nudge.** After changes Ripple sends `POST {notify}/api/internal/web/changed`.
+  - **Status for other screens.** `GET /api/display` gives Pixel World and Status a summary:
+    queued posts, the far city and its local time, holiday and call notes, and whether a delivery
+    failed; `?items=N` adds a safe card list. Never photos or captions, and nginx refuses it at
+    the public edge.
   - **Our time and weather** (optional, Settings → Family display): a header line such as
     "Copenhagen · Sunday evening · 10 h behind you · 8° overcast". It shows the part of the day
     and the time difference, not a clock, because the screen only updates now and then. Weather

@@ -1,6 +1,6 @@
 # Changelog — Car Thing panel
 
-## Unreleased
+## 0.7.0 — 2026-11-29
 
 ### Added
 - **Pixel World Idle + full-page widget** (F19): live town on the panel (canvas compositor + Dashboard state over loopback), not a Web snapshot or iframe. Idle style **Pixel World** under Screensaver; full-page widget **Pixel World** on a page. `GET /world/state` (device) asks Dashboard's signed house view; assets under `static/world/`. Turn the surface on under Dashboard → Settings → Pixel World → Car Thing. Idle paints ~10 fps; the page widget pauses while the screensaver runs; under an Always header the town letterboxes so the status strip stays visible. Atlas sheets keep rects (no per-cel canvases) and cache recolours so Chromium ~69 does not OOM and bounce the panel. Idle option **StonePi Pixel World title** (Pixelify Sans from `static/world/`, same wording as Dashboard; Idle skips the status strip so the clock stays clear, and leaves space under the title).

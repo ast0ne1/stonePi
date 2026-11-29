@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.9 — 2026-11-29
 
 ### Fixed
 - **Phone bottom nav:** the bar no longer stacks the home-indicator inset twice; sheets clear the shorter bar.

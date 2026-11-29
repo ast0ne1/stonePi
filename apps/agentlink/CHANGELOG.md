@@ -1,6 +1,6 @@
 # Changelog — AgentLink
 
-## Unreleased
+## 0.7.0 — 2026-11-29
 
 ### Changed
 - **Pebble's search planner uses its own AI job, `pebble.plan`** (Dashboard → Settings → AI →

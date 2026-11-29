@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.11 — 2026-11-29
 
 ### Added
 - **International rugby from World Rugby** (backlog B15). A new source, **World Rugby**, reads the fixtures behind world.rugby's Fixtures & Results for the coming week: Nations Championship, World Rugby Nations Cup, men's and women's internationals, sevens and other tournaments between national teams (club rugby stays with AusSportGuide). Kick-offs come in UTC, so they're right wherever you are. When AusSportGuide lists the same match, Now shows one card with its channel. Rugby gains a **Sevens** league chip.

@@ -2,7 +2,90 @@
 
 Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__version__` (see `scripts/build_release_zips.py`).
 
-## Unreleased
+## 0.7.0 — 2026-11-29
+
+**Pixel World: your apps as a little isometric town, on the Dashboard, a Homepage screen and the Car Thing. The Car Thing also gets a TV remote.** NewsCast lays the day out as a front page you can print; SportGuide finds international rugby; FileServe pages can be shared within the household and kept to the home network; Ripple posts can say when something happened; and Platform AI can share one local model server between all its jobs.
+
+### What's new
+
+**Dashboard: Pixel World**
+- **World** (`/world`): a 4×4 isometric pixel town with the StonePi hub in the middle and a plot
+  for each app, whose beacon shows how that app is doing. A compact list on small screens.
+- **On a Homepage screen:** mint a display token under Settings → Pixel World and put the kiosk
+  in a Homepage iframe. The **Homepage embed origins** box decides which machines may embed it
+  (this Pi only by default).
+- **On the Car Thing:** turn on Settings → Pixel World → Car Thing, then pick **Pixel World** as
+  the Idle style or add it as a full-page widget (Notify → Displays → Car Thing). The town is
+  drawn live on the panel, not as a screenshot.
+- **Show World in the nav** (Settings → View options) hides the menu item if you don't want it.
+
+**Car Thing and Notify**
+- **IR remote:** teach a Flirc USB receiver its remote once with the Flirc app on a computer,
+  plug it into the Pi, and the remote drives the panel from across the room: pages, OK and
+  Back, and play/pause and volume for Spotify and Radio, even while the panel sleeps. Learn and map buttons in Notify → Displays → Car Thing → **Remote**.
+- **Remote on the Music and Radio players:** Left/Right change pages until Up or Down highlights
+  a control; then the arrows move between the on-screen controls and OK presses one. Back
+  clears the highlight first.
+- **TRMNL Display preview** in Notify is styled again (fixed below).
+
+**NewsCast 0.0.13**
+- **Front page** (`/paper`, the newspaper button beside search): the day's stories as a
+  broadsheet with a masthead, dateline, weather and a lead story with its photo. Read **Live**,
+  the **Briefing**, or the **Paper** as it was published, back issues included.
+- **Side boxes:** Weather, What's on, Sport, Reminders and Price alerts, from your own apps, in
+  the order you choose (Settings → General → Front page, where you can also make NewsCast open
+  on the front page).
+- **Print** on A4 (three columns) or A3 (five), black on white, across as many pages as the
+  stories need.
+- **Old papers leave the reader queue** once they're older than Keep papers on reader.
+- **ABC stories** no longer open with a wall of cricket scores.
+
+**SportGuide 0.0.11**
+- **International rugby** from World Rugby: Nations Championship, Nations Cup, men's and women's
+  Tests and sevens, with channels from AusSportGuide.
+- **Times in your timezone** on Settings → Sources; morning kick-offs from AusSportGuide are no
+  longer 12 hours late; no more always-LIVE card made from the page footer.
+
+**FileServe 0.0.10**
+- **Upload size** is a setting (10–512 MB, default 100) under Settings → Network.
+- **Share a page with the household:** recipients find it under **Shared with me** and skip its
+  password when signed in.
+- **Keep it on the home network:** a switch refuses FileServe and hosted pages from outside the
+  private LAN, Tailscale included.
+- **A StonePi sign-in for password-protected pages** in the browser, instead of the system
+  popup (games and other non-browser clients still use Basic).
+
+**Ripple 0.0.12**
+- **When it happened:** an optional date on a post, shown in the feed and on the family's
+  screen, so you can post about last weekend. The newest post stays the one posted last.
+
+**Platform AI and Pebble (AgentLink)**
+- **One local model server for every job:** the Ollama provider (now **Ollama or compatible
+  server**) can sit behind a shared server with an optional key and its own HTTPS certificate,
+  which you check and trust in Settings → AI. It shows the server's status, and is told whether
+  a job is someone waiting or background work.
+- **Local requests don't count** toward the monthly AI limit any more; only cloud ones do.
+- **Pebble's Question planning** has its own model order, and one slow answer no longer benches
+  a model for every app.
+
+**Every app**
+- **Studio 0.0.10, Library 0.0.9, PriceScout 0.0.9:** the shorter phone bottom nav from 0.6.0
+  now comes with their own version numbers, so app updates pick it up. Studio's sites use
+  classic scripts so they load in FileServe's sandbox.
+
+**Security**
+- **Admin-set nginx values live in `/etc/nginx/snippets/`** and are written by two locked-down
+  root helpers that keep the old file if nginx rejects the new one; FileServe runs in a systemd
+  sandbox with one narrow sudo rule.
+- FileServe's `/files/` no longer carries the platform CSP (hosted Sites keep their own sandbox
+  CSP, so WASM games load), and it sends CORS for the sandbox.
+- The Pixel World kiosk token is never put in a URL, and Ripple's `/api/display` is refused at
+  the public edge.
+
+**Upgrading from 0.6.0:** re-run the installer
+(`curl -fsSL https://stonepi-install.vercel.app/install.sh | sudo bash -s -- --reinstall`). It moves
+an existing upload limit and embed list into `/etc/nginx/snippets/` and installs the helpers.
+FileServe 0.0.10's upload-size setting needs platform 0.7.0: update the platform first.
 
 ### Added
 - **Pixel World (F19):** Dashboard `/world` paints the v1.2 town sprites (shared + plots + pieces);
@@ -69,6 +152,58 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
   0.6.0 blocked the TRMNL framework (CSS, JS and fonts from `https://trmnl.com`), so the builder
   preview showed bare text while the device itself rendered fine. nginx now allows `trmnl.com` in
   `script-src`, `style-src` and `font-src`.
+- **NewsCast** (0.0.13): front-page print runs to as many pages as the stories need; ABC's
+  score rail is dropped from articles (B18). **SportGuide** (0.0.11): AusSportGuide 24-hour
+  times, Featured events, competition-line leagues, the footer LIVE card (B17) and UTC
+  "Updated" times (B16).
+
+### Security
+- **FileServe `/files/`:** nginx no longer attaches the platform CSP on that location (other
+  security headers kept, HSTS on TLS). Hosted Sites use FileServe's sandbox CSP alone so WASM
+  games are not blocked by the platform `script-src`; FileServe also sends CORS on hosted
+  responses and page Basic-auth 401s for the opaque sandbox.
+- **Root helpers:** `stonepi-fileserve-upload-helper` takes only `apply <MB>` (sudoers argument
+  match on sudo 1.9.10+, range re-checked, fixed path, journal log); `stonepi-world-embed-helper`
+  only writes the embed snippet. Both run `nginx -t` and restore the previous file on failure.
+  `stonepi-fileserve.service` runs sandboxed.
+- **Pixel World:** a minted kiosk token is shown once on Settings (not in a redirect URL), the
+  kiosk cookie is `Secure` on HTTPS, and the token is refused when the Homepage surface is off.
+- Ripple's `GET /api/display` is denied at the public edge; the Car Thing reads the town from
+  Dashboard's signed internal `GET /api/internal/world/state` over loopback.
+
+### App versions in this cut
+
+Platform: **0.7.0**
+
+| System (ships with platform) | Version |
+|-----|---------|
+| dashboard | 0.7.0 |
+| auth | 0.7.0 |
+| notify | 0.7.0 |
+| agentlink | 0.7.0 |
+| recover | 0.7.0 |
+| carthing | 0.7.0 |
+
+| Apps | Version |
+|-----|---------|
+| newscast | 0.0.13 |
+| fileserve | 0.0.10 |
+| eventtrakr | 0.0.11 |
+| pinboard | 0.0.10 |
+| studio | 0.0.10 |
+| pricescout | 0.0.9 |
+| sportguide | 0.0.11 |
+| pricewatch | 0.0.9 |
+| library | 0.0.9 |
+| ripple | 0.0.12 |
+| radio | 0.0.11 |
+
+| Packages | Version | Why |
+|----------|---------|-----|
+| stonepi_ai | 0.2.0 | shared local model server: optional bearer key, pinned HTTPS certificate, job function/class/tier headers, `busy` fall-over, thinking off for Ollama, local requests exempt from the `llm` limit, server status; a caller's own timeout no longer benches the model (B14) |
+| stonepi_display | 0.10.0 | Car Thing `remote.keys` (IR remote), the `pixelworld` Idle style and full-page widget |
+
+Unchanged: stonepi_audit 0.1.0, stonepi_auth 0.5.0, stonepi_automations 0.1.1, stonepi_browser 0.2.0, stonepi_contracts 0.2.1, stonepi_notify 0.1.1, stonepi_update 0.1.1, stonepi_vault 0.2.0, stonepi_watch 0.1.0 (test and sample names only). `stonepi_brand` (static files) adds the font licences.
 
 ## 0.6.0 — 2026-11-01
 
@@ -225,10 +360,6 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
 - **Backup restore zip-slip hardened** in FileServe and NewsCast (reject `../` and symlinks).
 - **TRMNL merge strings are HTML-escaped** before Liquid (Pinboard lines, alerts, display name).
 - **Studio preview sandboxed** (no `allow-same-origin`).
-- **FileServe `/files/`:** nginx no longer attaches the platform CSP on that location (other
-  security headers kept, HSTS on TLS). Hosted Sites use FileServe's sandbox CSP alone so WASM
-  games are not blocked by the platform `script-src`; FileServe also sends CORS on hosted
-  responses and page Basic-auth 401s for the opaque sandbox.
 - **Open-redirect fixes:** EventTrakr solo login `?next=` path-only; FileServe CSRF reject
   same-host Referer only.
 - NewsCast (`require_csrf` on every router) and EventTrakr (one `before_request`) check

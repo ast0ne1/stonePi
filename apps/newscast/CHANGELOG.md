@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.13 — unreleased
+## 0.0.13 — 2026-11-29
 
 ### Added
 - **Front page** (backlog F25): the day's stories laid out like a printed broadsheet, opened from the new newspaper button beside search (`/paper`). Masthead with your paper's name, a dateline with the full date being shown, the story count and the weather; a lead story with its photo and standfirst, a right rail of the other important stories, a band of the next ones, then one section per category with its quieter stories under **In brief**. Placement is fixed rules (importance, then a photo, then newest), never an AI call. Type is Sora and IBM Plex; Sand marks the active source.
