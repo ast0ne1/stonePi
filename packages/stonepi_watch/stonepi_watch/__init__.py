@@ -1,4 +1,4 @@
-from .backup import parse_stamp_file, read_backup_info
+from .backup import network_max_age_days, parse_stamp_file, read_backup_conf, read_backup_info
 from .status import (
     BACKUP_ATTENTION_DAYS,
     DISK_ATTENTION_PCT,
@@ -9,6 +9,7 @@ from .status import (
     LEVEL_HEALTHY,
     MULTIPLE_NOT_RUNNING,
     evaluate,
+    network_backup_reasons,
     summarize,
     summary_text,
 )
@@ -23,6 +24,9 @@ __all__ = [
     "LEVEL_HEALTHY",
     "MULTIPLE_NOT_RUNNING",
     "evaluate",
+    "network_backup_reasons",
+    "network_max_age_days",
+    "read_backup_conf",
     "summarize",
     "summary_text",
     "parse_stamp_file",

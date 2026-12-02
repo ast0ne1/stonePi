@@ -92,6 +92,10 @@ EVENT_CATALOG: tuple[EventType, ...] = (
               "The Pi is running low on disk space."),
     EventType("system.ai_unavailable", "system", "AI unavailable", AUDIENCE_ADMIN,
               "Every AI model for a feature failed, so the app is using its non-AI fallback."),
+    EventType("system.network_backup_failed", "system", "Network backup failed", AUDIENCE_ADMIN,
+              "The copy to the network share didn't finish or didn't check out. The local backup is fine."),
+    EventType("system.network_backup_sent", "system", "Network backup sent", AUDIENCE_ADMIN,
+              "A new copy reached the network share and its checksum matched."),
 )
 
 _BY_ID = {e.id: e for e in EVENT_CATALOG}

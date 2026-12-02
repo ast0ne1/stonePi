@@ -1,5 +1,12 @@
 # Changelog — Notify
 
+## Unreleased
+
+### Added
+- **Network backup failed** (`system.network_backup_failed`) is approved by default on new installs;
+  **Network backup sent** is in the catalog, off until approved. Existing installs: approve them
+  under Notify's alert approvals.
+
 ## 0.7.0 — 2026-11-29
 
 ### Added

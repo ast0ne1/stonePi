@@ -1610,6 +1610,80 @@ a.chip-btn.is-active:visited {
     gap: 20px 24px;
   }
 }
+/* Settings → Backup: Local / USB / Network, one card each, same shape (F26). */
+.backup-dest-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin: 4px 0 8px;
+  min-width: 0;
+}
+.backup-dest {
+  /* Column flex (not the .stack grid) so the head stays on top and actions sit at the bottom. */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--wash);
+}
+.backup-dest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.backup-dest-head h3 {
+  margin: 0;
+}
+.backup-dest-head .pill {
+  margin: 0;
+}
+.backup-dest-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.backup-dest form,
+.backup-dest .row-actions {
+  margin-top: auto;
+}
+@media (min-width: 900px) {
+  .backup-dest-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* Network set-up: SMB or SFTP fields, switched by the radios without script. */
+.net-protocol {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.net-protocol legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.net-proto-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.net-protocol .net-fields {
+  margin-top: var(--space-3);
+}
+.net-protocol:has(#net-proto-smb:checked) .net-sftp-only,
+.net-protocol:has(#net-proto-sftp:checked) .net-smb-only {
+  display: none;
+}
+.net-pubkey {
+  width: 100%;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.85em;
+  resize: vertical;
+}
 /* Keep intentional fills (info dots, wifi pip) — parent fill:none would blank them. */
 .section-heading svg [fill]:not([fill="none"]),
 a.settings-tab svg [fill]:not([fill="none"]),

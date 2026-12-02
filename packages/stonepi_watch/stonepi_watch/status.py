@@ -105,6 +105,36 @@ def _backup_age_days(backup: dict) -> float | None:
         return None
 
 
+def _stamp_age_days(stamp: str) -> float | None:
+    return _backup_age_days({"timestamp": stamp})
+
+
+def network_backup_reasons(backup: dict) -> list[tuple[str, str]]:
+    """Attention reasons for the network copy (F26). Never critical: a good local copy exists,
+    and a failed local backup is already critical on its own. Nothing while Network is off."""
+    net = backup.get("network") if isinstance(backup.get("network"), dict) else {}
+    if not net or not net.get("enabled"):
+        return []
+    status = str(net.get("status") or "").strip().lower()
+    if status in {"failed", "error"}:
+        return [(LEVEL_ATTENTION, "Network backup failed")]
+    if status != "ok":
+        return []
+    # The newest proof the copy is there: the last send or the last "already there" check.
+    ages = [a for a in (_stamp_age_days(str(net.get("checked_at") or "")),
+                        _stamp_age_days(str(net.get("timestamp") or ""))) if a is not None]
+    if not ages:
+        return []
+    age = min(ages)
+    try:
+        limit = int(net.get("max_age_days") or 9)
+    except (TypeError, ValueError):
+        limit = 9
+    if age >= limit:
+        return [(LEVEL_ATTENTION, f"Network backup {int(age)}d old")]
+    return []
+
+
 def evaluate(
     *,
     health_url_for: Callable[[dict], str],
@@ -181,6 +211,8 @@ def evaluate(
         raise_to(LEVEL_ATTENTION, "No backup recorded")
     elif age_days is not None and age_days >= BACKUP_ATTENTION_DAYS:
         raise_to(LEVEL_ATTENTION, f"Backup {int(age_days)}d ago")
+    for net_level, net_reason in network_backup_reasons(backup):
+        raise_to(net_level, net_reason)
 
     if disk is not None:
         if disk >= DISK_CRITICAL_PCT:

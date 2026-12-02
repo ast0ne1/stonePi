@@ -10,10 +10,11 @@ For a brand-new OS install of the apps themselves, follow [../INSTALL.md](../INS
 |------|--------|-----------|---------|
 | **Local** | `/var/backups/stonepi/current` | Single copy (replaced each run) | Convenience restore / Recover when the SD still boots |
 | **USB (offline)** | `/mnt/stonepi-backup/RaspberryPi-Backup/<stamp>/` | Accumulates stamps on the stick | Survives SD failure |
+| **Network** | `<share>/<folder>/<hostname>/stonepi-<hostname>-<date>.tar.zst` on an SMB share or SFTP server | Newest N copies (default 4), optional age limit | Survives SD failure and a lost stick |
 
-Local does **not** survive SD-card death — keep USB offline backups for disasters.
+Local does **not** survive SD-card death — keep USB or Network copies for disasters.
 
-Enable and schedule local backups under **Dashboard → Settings → Backup**. USB backups still start automatically when you plug in a stick labelled `STONEPI-BACKUP`.
+Enable and schedule local backups under **Dashboard → Settings → Backup**. Network (set up on the same page) sends each new local backup to the share right after it finishes, uploads it as one file, reads it back and checks its SHA-256 before old copies are removed. A USB stick labelled `STONEPI-BACKUP` gets a copy of the latest local backup when you plug it in (apps keep running); if that backup is older than the USB card's setting (24 hours by default), a fresh local backup runs first. `sudo stonepi-backup --usb-full` still makes a separate full USB backup.
 
 ## Granular restore (preferred)
 
@@ -53,7 +54,21 @@ Each backup encrypts `vault.key` and the sensitive `/etc/stonepi` files listed i
 
 ## In-Dashboard restore
 
-Settings → Backup lists **local + USB** snapshots. **Restore** runs `stonepi-restore` via the privileged helper (apps stop → rsync → restart). Prefer a successful restore drill first.
+Settings → Backup lists **local + USB** snapshots. **Restore** runs `stonepi-restore` via the privileged helper (apps stop → rsync → restart) as its own unit, `stonepi-restore-job`, because the restore stops the Dashboard too; the page shows **Last restore** (done / failed, from `/var/lib/stonepi/last-restore.txt`) once it's back. Logs: `journalctl -u stonepi-restore-job` (network copies: `-u stonepi-network-restore`). Prefer a successful restore drill first.
+
+**Copies on the share** (Settings → Backup → Show copies on the share) restore the same way: the helper downloads the copy to `/var/backups/stonepi/network-restore/`, checks its SHA-256 against the `.sha256` next to it, decrypts it if the whole copy was encrypted, unpacks it, runs `stonepi-restore` on it and removes the download.
+
+## From a network share on a fresh SD card
+
+1. Install StonePi as in [Granular restore](#granular-restore-preferred) steps 1–3, and copy `backup.key` from your offline copy to `/etc/stonepi/backup.key` (`root`, mode `600`).
+2. Fetch the copy by hand, for example over SMB:
+   `sudo mount -t cifs //SERVER/SHARE /mnt -o username=USER,vers=3.0`
+   `sudo cp /mnt/stonepi/HOSTNAME/stonepi-HOSTNAME-DATE.tar.zst* /root/ && sudo umount /mnt`
+   (or `scp`/`sftp` from an SFTP server).
+3. Check it: `cd /root && sha256sum -c stonepi-HOSTNAME-DATE.tar.zst.sha256`.
+4. Unpack it: `sudo mkdir /root/restore && zstd -d -c stonepi-HOSTNAME-DATE.tar.zst | sudo tar -C /root/restore -xf -`
+   (an encrypted `.tar.zst.enc`: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:/etc/stonepi/backup.key -in FILE | zstd -d -c | sudo tar -C /root/restore -xf -`).
+5. `sudo stonepi-restore /root/restore`, then reboot. Set up Network again in the Dashboard if the share's sign-in changed.
 
 ## Recovery Console (Recover)
 
@@ -93,7 +108,13 @@ sudo mkfs.ext4 -L STONEPI-BACKUP /dev/sdX1
 1. Dashboard → Settings → Backup → enable schedule (daily/weekly) and save.
 2. Or **Run local backup now** / `sudo systemctl start stonepi-local-backup`.
 
-Stamps: `/var/lib/stonepi/last-local-backup.txt` and `last-usb-backup.txt`.
+**Network**
+
+1. Dashboard → Settings → Backup → **Network**: choose SMB or SFTP, enter the server, share/folder and sign-in (SMB username + password; SFTP uses a key the Pi makes: add its public key to the server's `authorized_keys`), save, **Test connection** (SFTP asks you to confirm the server's fingerprint the first time), then **Turn on network backup** (needs the Local schedule on).
+2. It then runs after every local backup. **Send now** sends the latest local backup; if it's already on the share it only checks the copy is still there (**Send again** uploads it anyway).
+3. Console: `sudo stonepi-network-backup` (`--force`, `--test`, `--list`), settings with `sudo stonepi-backup-helper network-config KEY=VALUE`, status with `sudo stonepi-backup-helper network-status`.
+
+Stamps: `/var/lib/stonepi/last-local-backup.txt`, `last-usb-backup.txt` and `last-network-backup.txt`. A failed network copy never changes the local result; it shows as Attention in Health and sends the **Network backup failed** alert (Notify → approvals, on by default for new installs).
 
 ## Library (offline content)
 

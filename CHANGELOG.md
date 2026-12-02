@@ -2,6 +2,40 @@
 
 Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__version__` (see `scripts/build_release_zips.py`).
 
+## Unreleased
+
+### Added
+- **Network backup (F26):** Settings → Backup now shows **Local**, **USB** and **Network** as three
+  cards with the same shape (status, last run, where, size, one main action). Network sends the
+  latest local backup to an **SMB share** (username + password) or an **SFTP server** (a key the Pi
+  makes; the server's host key is confirmed once from Test connection) after every successful local
+  backup, as one `tar.zst` file. The upload is read back over the network and its SHA-256 matched
+  before it gets its final name and a `.sha256`; only then are old copies removed (keep the newest
+  N, default 4, optional age limit; the newest copy always stays and other files in the folder are
+  left alone). If the latest local backup is already on the share, a run only checks it is still
+  there; **Send again** uploads it anyway. Up to 3 attempts; a failed network copy has its own stamp
+  (`last-network-backup.txt`), never changes the local result, shows as Attention in Health and
+  sends the new **Network backup failed** alert (admins; **Network backup sent** is opt-in).
+  Optional whole-copy encryption with the backup key. **Copies on the share** can be listed and
+  restored from the Dashboard (downloaded, checked, then restored like a snapshot). Console:
+  `stonepi-network-backup` and new `stonepi-backup-helper` commands.
+- **USB copies the local backup:** plugging in `STONEPI-BACKUP` now copies the latest local backup
+  to the stick and checks every file, so the apps keep running. If that backup is older than the USB
+  card's setting (24 hours, 3 days, 7 days or never; default 24 hours) or missing, a fresh local
+  backup runs first (which also sends the network copy). `stonepi-backup --usb-full` keeps the old
+  separate full run.
+
+### Changed
+- **Backups:** network sign-in in `/etc/stonepi/backup-network/` is encrypted in backups like the
+  other secrets. Saving the local schedule no longer drops other settings from `backup.conf`.
+- **Install:** adds `cifs-utils`, `sshfs` and `zstd`.
+
+### Fixed
+- **Restore from the Dashboard** (local and USB snapshots) now runs as its own unit
+  (`stonepi-restore-job`). It used to run inside the Dashboard, which the restore stops, so it
+  could be cut off after the apps were stopped. Settings → Backup shows the last restore's result.
+  The helper also checks the real path, so `..` can't reach outside the backup folders.
+
 ## 0.7.0 — 2026-11-29
 
 **Pixel World: your apps as a little isometric town, on the Dashboard, a Homepage screen and the Car Thing. The Car Thing also gets a TV remote.** NewsCast lays the day out as a front page you can print; SportGuide finds international rugby; FileServe pages can be shared within the household and kept to the home network; Ripple posts can say when something happened; and Platform AI can share one local model server between all its jobs.

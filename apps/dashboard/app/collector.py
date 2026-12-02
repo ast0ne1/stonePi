@@ -67,7 +67,7 @@ def _merge(partial: dict[str, Any]) -> None:
 
 def _refresh_cards_and_watch() -> None:
     from app import services
-    from app.system_health import maybe_emit_disk_warning
+    from app.system_health import maybe_emit_disk_warning, maybe_emit_network_backup
 
     # Background pass has no session cookies; disabled list stays empty here.
     # Overview can still overlay disabled from a live /api/apps if needed.
@@ -174,6 +174,8 @@ def _refresh_cards_and_watch() -> None:
         raise_to(LEVEL_ATTENTION, "No backup recorded")
     elif age_days is not None and age_days >= stonepi_watch.BACKUP_ATTENTION_DAYS:
         raise_to(LEVEL_ATTENTION, f"Backup {int(age_days)}d ago")
+    for net_level, net_reason in stonepi_watch.network_backup_reasons(backup):
+        raise_to(net_level, net_reason)
 
     if disk is not None:
         if disk >= stonepi_watch.DISK_CRITICAL_PCT:
@@ -194,6 +196,7 @@ def _refresh_cards_and_watch() -> None:
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
     maybe_emit_disk_warning(watch)
+    maybe_emit_network_backup(backup)
     _merge({"cards": cards, "watch": watch, "backup": backup})
     with _lock:
         _cards_state["last"] = time.monotonic()

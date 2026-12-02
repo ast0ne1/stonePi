@@ -34,6 +34,9 @@ router = APIRouter()
 
 _SETTINGS_CACHE_TTL = 30.0
 _backup_tab_cache: dict = {"at": 0.0, "data": None}
+# Last Network "Test connection" result, shown on the Backup tab for a few minutes.
+_network_test_cache: dict = {"at": 0.0, "data": None}
+_NETWORK_TEST_TTL = 600.0
 _acl_status_cache: dict = {"at": 0.0, "data": None}
 
 
@@ -1697,6 +1700,13 @@ def settings_page(request: Request, tab: str | None = None, panel: str | None = 
         )
     elif settings_tab == "backup":
         extra.update(_backup_tab_extras())
+        extra["backup_cards"] = _backup_cards(extra)
+        extra["network_test"] = _network_test_result()
+        if request.query_params.get("net_copies") == "1":
+            copies = services.list_network_backups()
+            for copy in copies.get("copies") or []:
+                copy["when"] = _when(str(copy.get("source_timestamp") or ""))
+            extra["network_copies"] = copies
     extra["notify_status"] = services.notify_admin_status(dict(request.cookies))
     return _html(request, "settings.html", user, extra)
 
@@ -1711,17 +1721,139 @@ def _backup_tab_extras() -> dict:
         f_snaps = pool.submit(services.list_usb_backups)
         f_sched = pool.submit(services.local_backup_schedule)
         f_drill = pool.submit(services.restore_drill_status)
+        f_restore = pool.submit(services.restore_status)
         f_fail = pool.submit(services.failover_status)
+        f_net = pool.submit(services.network_backup_status)
         data = {
+            "network": f_net.result(),
             "backup": f_backup.result(),
             "backup_snapshots": f_snaps.result(),
             "backup_schedule": f_sched.result(),
             "drill": f_drill.result(),
+            "last_restore": f_restore.result(),
             "failover": f_fail.result(),
         }
     _backup_tab_cache["data"] = data
     _backup_tab_cache["at"] = now
     return dict(data)
+
+
+_NETWORK_RESULT_LABELS = {
+    "sent": "Sent",
+    "already_sent": "Up to date",
+    "resent_missing": "Sent again (copy was missing)",
+    "resent": "Sent again",
+}
+
+
+def _when(stamp: str) -> str:
+    """'02-12-2026 03:31 · Today' for a stamp, '' when there is none."""
+    label = _format_backup_stamp(stamp)[:16]
+    ago = _backup_days_ago(stamp)
+    return f"{label} · {ago}" if label and ago else label
+
+
+def _stamp_state(status: str) -> tuple[str, str]:
+    status = (status or "").strip().lower()
+    if status in {"ok", "complete", "success"}:
+        return "ok", "OK"
+    if status == "partial":
+        return "warn", "Partial"
+    if status in {"failed", "error"}:
+        return "bad", "Failed"
+    if status == "skipped":
+        return "warn", "Skipped"
+    return "none", "No backup yet"
+
+
+def _backup_cards(extra: dict) -> list[dict]:
+    """Local / USB / Network cards for Settings → Backup (same shape each)."""
+    backup = extra.get("backup") or {}
+    network = extra.get("network") or {}
+    sched = extra.get("backup_schedule") or {}
+    cards: list[dict] = []
+
+    def line(text: str, muted: bool = False) -> dict:
+        return {"text": text, "muted": muted}
+
+    local = backup.get("local") if isinstance(backup.get("local"), dict) else {}
+    state, label = _stamp_state(str(local.get("status") or ""))
+    lines = []
+    if local.get("timestamp"):
+        lines.append(line(f"Last run {_when(str(local.get('timestamp')))}"))
+    if local.get("status") in {"failed", "error"} and local.get("reason"):
+        lines.append(line(str(local.get("reason"))))
+    if local.get("size"):
+        lines.append(line(f"{local.get('size')} at /var/backups/stonepi/current", muted=True))
+    local_on = bool(sched.get("enabled")) or str(sched.get("conf_enabled")) in {"1", "true", "yes"}
+    if local_on:
+        when = sched.get("time") or "03:30"
+        cadence = "Daily" if sched.get("cadence") == "daily" else f"Weekly, {sched.get('weekday') or 'Sun'}"
+        lines.append(line(f"{cadence} at {when}", muted=True))
+    else:
+        lines.append(line("Schedule off", muted=True))
+    cards.append({"id": "local", "title": "Local", "state": state, "state_label": label, "lines": lines})
+
+    usb = backup.get("usb") if isinstance(backup.get("usb"), dict) else {}
+    state, label = _stamp_state(str(usb.get("status") or ""))
+    if state == "none":
+        label = "Not plugged in yet"
+    lines = []
+    if usb.get("timestamp"):
+        lines.append(line(f"Last run {_when(str(usb.get('timestamp')))}"))
+    source = str(usb.get("source") or "")
+    if source == "copied":
+        lines.append(line(f"Copied the local backup from {_when(str(usb.get('source_timestamp') or ''))}"))
+    elif source == "fresh":
+        lines.append(line("Made a fresh backup, then copied it"))
+    if usb.get("status") in {"failed", "error", "skipped"} and usb.get("reason"):
+        lines.append(line(str(usb.get("reason"))))
+    if usb.get("size"):
+        lines.append(line(f"{usb.get('size')} on {usb.get('label') or 'STONEPI-BACKUP'}", muted=True))
+    lines.append(line("Plug in a stick labelled STONEPI-BACKUP to copy the latest backup to it.", muted=True))
+    cards.append({"id": "usb", "title": "USB", "state": state, "state_label": label, "lines": lines})
+
+    net = backup.get("network") if isinstance(backup.get("network"), dict) else {}
+    if not net:
+        net = network.get("last") or {}
+    lines = []
+    already_sent = False
+    if not network.get("enabled"):
+        state, label = "none", "Off"
+        if network.get("host"):
+            lines.append(line("Set up, not turned on", muted=True))
+    else:
+        state, label = _stamp_state(str(net.get("status") or ""))
+        result = str(net.get("result") or "")
+        if state == "none":
+            label = "Not sent yet"
+            lines.append(line("Sends after the next local backup", muted=True))
+        elif state == "ok":
+            label = _NETWORK_RESULT_LABELS.get(result, "OK")
+            already_sent = result == "already_sent"
+        if net.get("timestamp") and state != "none":
+            verb = "Last sent" if state == "ok" else "Last try"
+            lines.append(line(f"{verb} {_when(str(net.get('timestamp')))}"))
+        if already_sent and net.get("checked_at"):
+            lines.append(line(f"On the share, checked {_when(str(net.get('checked_at')))}"))
+        if state == "bad" and net.get("reason"):
+            lines.append(line(f"{net.get('reason')}. The local backup is fine."))
+        if network.get("running"):
+            lines.append(line("Sending now…"))
+    destination = str(net.get("destination") or "")
+    if not destination and network.get("host"):
+        if network.get("protocol") == "sftp":
+            destination = f"sftp://{network.get('sftp_user')}@{network.get('host')}/{network.get('path') or ''}"
+        else:
+            destination = f"smb://{network.get('host')}/{network.get('share')}/{network.get('path') or ''}"
+    if destination:
+        lines.append(line(destination, muted=True))
+    if net.get("size") and state == "ok":
+        kept = f" · keeping {net.get('kept')} of {network.get('keep_count')}" if net.get("kept") else ""
+        lines.append(line(f"{net.get('size')}{kept}", muted=True))
+    cards.append({"id": "network", "title": "Network", "state": state, "state_label": label,
+                  "lines": lines, "already_sent": already_sent})
+    return cards
 
 
 def _tailscale_acl_status() -> dict:
@@ -1820,9 +1952,30 @@ def settings_backup_restore(request: Request, form: FormData = Depends(_form_bod
         return redirected
     if not _require_csrf(request, form):
         return RedirectResponse("/settings?tab=backup&err=Form+expired", status_code=303)
+    network_name = str(form.get("network_name") or "").strip()
+    if network_name:
+        import re
+
+        if not re.fullmatch(services.NETWORK_COPY_RE, network_name):
+            return RedirectResponse("/settings?tab=backup&err=Invalid+network+copy", status_code=303)
+
+        def _run_network_restore() -> str:
+            ok, out = services.run_network_restore(network_name)
+            if not ok:
+                raise RuntimeError((out or "Restore failed")[-500:])
+            return (out or "Restore complete")[-500:]
+
+        job_id = jobs.start_job("backup_restore", _run_network_restore)
+        return _job_started_response(
+            request,
+            job_id=job_id,
+            redirect_url="/settings?tab=backup",
+            message="Restore started: the copy is downloaded and checked, then apps (this page too) restart. Check back in a few minutes.",
+        )
+    _backup_changed()
     path = str(form.get("path") or "").strip()
     local_ok = path in {"/var/backups/stonepi/current", "/var/backups/stonepi/current/"}
-    usb_ok = path.startswith("/mnt/stonepi-backup/RaspberryPi-Backup/")
+    usb_ok = path.startswith("/mnt/stonepi-backup/RaspberryPi-Backup/") and ".." not in path.split("/")
     if not (local_ok or usb_ok):
         return RedirectResponse("/settings?tab=backup&err=Invalid+backup+path", status_code=303)
 
@@ -1830,14 +1983,15 @@ def settings_backup_restore(request: Request, form: FormData = Depends(_form_bod
         ok, out = services.run_usb_restore(path)
         if not ok:
             raise RuntimeError((out or "Restore failed")[:500])
-        return (out or "Restore complete")[:500]
+        return (out or "Restore started")[:500]
 
     job_id = jobs.start_job("backup_restore", _run_restore)
+    _backup_changed()
     return _job_started_response(
         request,
         job_id=job_id,
         redirect_url="/settings?tab=backup",
-        message="Restore started — refresh Backup in a minute.",
+        message="Restore started: apps (this page too) stop and restart. Check back in a few minutes.",
     )
 
 
@@ -1878,6 +2032,186 @@ def settings_backup_run_local(request: Request, form: FormData = Depends(_form_b
         f"/settings?tab=backup&err={quote((out or 'Could not start backup')[:300], safe='')}",
         status_code=303,
     )
+
+
+def _backup_changed() -> None:
+    _backup_tab_cache["data"] = None
+
+
+def _network_test_result() -> dict | None:
+    data = _network_test_cache.get("data")
+    if data and time.monotonic() - float(_network_test_cache.get("at") or 0) < _NETWORK_TEST_TTL:
+        return dict(data)
+    return None
+
+
+def _backup_back(msg: str = "", err: str = "", anchor: str = "network") -> RedirectResponse:
+    query = f"err={quote(err[:300], safe='')}" if err else f"msg={quote(msg[:300], safe='')}"
+    return RedirectResponse(f"/settings?tab=backup&{query}#{anchor}", status_code=303)
+
+
+@router.post("/settings/backup/network/save")
+def settings_backup_network_save(request: Request, form: FormData = Depends(_form_body)):
+    """Save the Network destination (F26). Secrets go to the helper on stdin, never argv."""
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return _backup_back(err="Form expired")
+    args, error = services.validate_network_settings(dict(form))
+    if error:
+        return _backup_back(err=error)
+    protocol = str(form.get("protocol") or "smb").strip().lower()
+    smb_user = str(form.get("smb_user") or "").strip()
+    smb_password = str(form.get("smb_password") or "")
+    smb_domain = str(form.get("smb_domain") or "").strip()
+    current = services.network_backup_status()
+    if protocol == "smb" and smb_password and not smb_user:
+        return _backup_back(err="Enter the SMB username with the password.")
+    if protocol == "smb" and smb_user and not smb_password and not current.get("smb_credentials"):
+        return _backup_back(err="Enter the SMB password too.")
+    ok, out = services.save_network_settings(args)
+    if not ok:
+        return _backup_back(err=out or "Couldn't save the Network settings")
+    if protocol == "smb" and smb_user and smb_password:
+        ok, out = services.set_smb_credentials(smb_user, smb_password, smb_domain)
+        if not ok:
+            return _backup_back(err=out or "Couldn't save the SMB sign-in")
+    _network_test_cache["data"] = None
+    _backup_changed()
+    return _backup_back(msg="Network settings saved. Run Test connection next.")
+
+
+@router.post("/settings/backup/network/enable")
+def settings_backup_network_enable(request: Request, form: FormData = Depends(_form_body)):
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return _backup_back(err="Form expired")
+    enable = str(form.get("enabled") or "") == "1"
+    if enable:
+        sched = services.local_backup_schedule()
+        local_on = bool(sched.get("enabled")) or str(sched.get("conf_enabled")) in {"1", "true", "yes"}
+        if not local_on:
+            return _backup_back(err="Turn on the Local schedule first: Network sends the latest local backup.")
+        status = services.network_backup_status()
+        if not status.get("host"):
+            return _backup_back(err="Save the Network settings first.")
+    ok, out = services.set_network_enabled(enable)
+    _backup_changed()
+    if not ok:
+        return _backup_back(err=out or "Couldn't change Network")
+    if enable:
+        return _backup_back(msg="Network backup is on. It runs after each local backup.")
+    return _backup_back(msg="Network backup is off.")
+
+
+@router.post("/settings/backup/network/smb-clear")
+def settings_backup_network_smb_clear(request: Request, form: FormData = Depends(_form_body)):
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return _backup_back(err="Form expired")
+    ok, out = services.clear_smb_credentials()
+    _backup_changed()
+    return _backup_back(msg="SMB sign-in removed.") if ok else _backup_back(err=out or "Couldn't remove it")
+
+
+@router.post("/settings/backup/network/key")
+def settings_backup_network_key(request: Request, form: FormData = Depends(_form_body)):
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return _backup_back(err="Form expired")
+    replace = str(form.get("replace") or "") == "1"
+    ok, out = services.create_sftp_key(replace=replace)
+    _backup_changed()
+    if not ok:
+        return _backup_back(err=out or "Couldn't create the key")
+    return _backup_back(msg="Key ready. Add the public key below to the server's authorized_keys.")
+
+
+@router.post("/settings/backup/network/test")
+def settings_backup_network_test(request: Request, form: FormData = Depends(_form_body)):
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return _backup_back(err="Form expired")
+    result = services.network_test()
+    _network_test_cache["data"] = result
+    _network_test_cache["at"] = time.monotonic()
+    _backup_changed()
+    if result.get("ok"):
+        return _backup_back(msg="Connection works: a test file was written, read back and removed.")
+    if result.get("need_trust"):
+        return _backup_back(err="Check the server's fingerprint below, then confirm it.")
+    return _backup_back(err=str(result.get("reason") or "Connection test failed"))
+
+
+@router.post("/settings/backup/network/trust")
+def settings_backup_network_trust(request: Request, form: FormData = Depends(_form_body)):
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return _backup_back(err="Form expired")
+    ok, out = services.trust_network_host(str(form.get("fingerprint") or "").strip())
+    _network_test_cache["data"] = None
+    _backup_changed()
+    if not ok:
+        return _backup_back(err=out or "Couldn't save the host key")
+    return _backup_back(msg="Host key confirmed. Run Test connection again.")
+
+
+@router.post("/settings/backup/network/forget-host")
+def settings_backup_network_forget_host(request: Request, form: FormData = Depends(_form_body)):
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return _backup_back(err="Form expired")
+    ok, out = services.forget_network_host()
+    _backup_changed()
+    return _backup_back(msg="Host key forgotten.") if ok else _backup_back(err=out or "Couldn't forget it")
+
+
+@router.post("/settings/backup/network/send")
+def settings_backup_network_send(request: Request, form: FormData = Depends(_form_body)):
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return _backup_back(err="Form expired")
+    force = str(form.get("force") or "") == "1"
+    ok, out = services.send_network_backup(force=force)
+    _backup_changed()
+    if not ok:
+        return _backup_back(err=out or "Couldn't start the network backup")
+    if force:
+        return _backup_back(msg="Sending the latest local backup again. Refresh in a few minutes.")
+    return _backup_back(msg="Network backup started. Refresh in a few minutes.")
+
+
+@router.post("/settings/backup/usb")
+def settings_backup_usb(request: Request, form: FormData = Depends(_form_body)):
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return _backup_back(err="Form expired", anchor="usb")
+    try:
+        hours = int(str(form.get("fresh_hours") or "24"))
+    except ValueError:
+        hours = -1
+    ok, out = services.set_usb_fresh_hours(hours)
+    _backup_changed()
+    if not ok:
+        return _backup_back(err=out or "Couldn't save", anchor="usb")
+    return _backup_back(msg="USB setting saved.", anchor="usb")
 
 
 @router.post("/settings/network/acl/apply")

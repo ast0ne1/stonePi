@@ -4,6 +4,7 @@
 #   stonepi-backup            # USB (udev / stonepi-backup.service)
 #   stonepi-backup --usb
 #   stonepi-backup --local    # /var/backups/stonepi/current (one retained copy)
+#   stonepi-backup --usb-full # USB without copying the local backup (old full run)
 set -euo pipefail
 
 CONF="/etc/stonepi/backup.conf"
@@ -22,13 +23,16 @@ UUID=""
 LOCAL_ROOT="/var/backups/stonepi"
 LOG="/var/log/stonepi-backup.log"
 MODE="usb"
+USB_FULL=0
+USB_FRESH_MAX_HOURS=24
 
 for arg in "$@"; do
   case "$arg" in
     --local) MODE="local" ;;
     --usb) MODE="usb" ;;
+    --usb-full) MODE="usb"; USB_FULL=1 ;;
     -h|--help)
-      echo "Usage: stonepi-backup [--usb|--local]"
+      echo "Usage: stonepi-backup [--usb|--local|--usb-full]"
       exit 0
       ;;
   esac
@@ -178,6 +182,96 @@ else
   resolve_usb_stamp_dir
 fi
 
+# USB copies the latest local backup (F26, agreed 2026-12-02): no second app stop. If the
+# local copy is older than USB_FRESH_MAX_HOURS (0 = never too old), missing or not good, a
+# fresh local backup runs first (its own unit, so the network copy follows it too), then
+# that is copied. --usb-full keeps the old separate full run.
+usb_copy_from_local() {
+  # Apps are never stopped on this path: don't restart (or start disabled) apps on exit.
+  trap - EXIT
+  local current="$LOCAL_ROOT/current" info status ts age_h max fresh=0 now_s ts_s waited=0
+  # A scheduled local backup may be replacing current right now: let it finish first.
+  while systemctl is-active --quiet stonepi-local-backup.service 2>/dev/null; do
+    (( waited == 0 )) && log "A local backup is running; waiting for it before copying to USB"
+    sleep 10
+    waited=$((waited + 10))
+    (( waited < 7200 )) || fail "Local backup still running after 2 hours; nothing copied to USB"
+  done
+  info="$current/backup-info.txt"
+  max="${USB_FRESH_MAX_HOURS:-24}"
+  [[ "$max" =~ ^[0-9]+$ ]] || max=24
+  status="$(sed -n 's/^STATUS=//p' "$info" 2>/dev/null | head -n1 || true)"
+  ts="$(sed -n 's/^TIMESTAMP=//p' "$info" 2>/dev/null | head -n1 || true)"
+  if [[ "$status" != "ok" && "$status" != "partial" ]] || [[ -z "$ts" ]]; then
+    log "No good local backup to copy: making a fresh local backup first"
+    fresh=1
+  elif (( 10#$max > 0 )); then
+    now_s="$(date +%s)"
+    ts_s="$(date -d "$ts" +%s 2>/dev/null || echo 0)"
+    age_h=$(( (now_s - ts_s) / 3600 ))
+    if (( age_h > 10#$max )); then
+      log "Local backup is ${age_h}h old (limit ${max}h): making a fresh local backup first"
+      fresh=1
+    fi
+  fi
+  if (( fresh == 1 )); then
+    if ! systemctl start stonepi-local-backup.service; then
+      fail "Fresh local backup failed; nothing copied to USB"
+    fi
+    status="$(sed -n 's/^STATUS=//p' "$info" 2>/dev/null | head -n1 || true)"
+    ts="$(sed -n 's/^TIMESTAMP=//p' "$info" 2>/dev/null | head -n1 || true)"
+    [[ "$status" == "ok" || "$status" == "partial" ]] || fail "Fresh local backup didn't finish cleanly; nothing copied to USB"
+    USB_SOURCE="fresh"
+  else
+    USB_SOURCE="copied"
+  fi
+
+  local cur_kb avail_kb tmpman
+  cur_kb="$(du -sk "$current" | awk '{print $1}')"
+  avail_kb="$(df -Pk "$MOUNT" | awk 'NR==2{print $4}')"
+  if (( ${avail_kb:-0} < cur_kb + 102400 )); then
+    fail "Insufficient space"
+  fi
+  log "Copying local backup from $ts to the USB drive ($((cur_kb / 1024)) MiB)"
+  rsync -a "$current/" "$STAMP_DIR/" || fail "Copy to USB failed"
+  # Check every file arrived intact (backup-info.txt is rewritten below).
+  tmpman="$(mktemp)"
+  ( cd "$current" && find . -type f ! -path ./backup-info.txt -print0 | sort -z | xargs -0 -r sha256sum ) > "$tmpman" \
+    || { rm -f "$tmpman"; fail "Couldn't checksum the local backup"; }
+  if ! ( cd "$STAMP_DIR" && sha256sum --quiet -c "$tmpman" ) >/dev/null 2>&1; then
+    rm -f "$tmpman"
+    fail "USB copy didn't match the local backup (checksum)"
+  fi
+  mkdir -p "$STAMP_DIR/manifests"
+  mv -f "$tmpman" "$STAMP_DIR/manifests/files.sha256"
+  log "USB copy verified ($(wc -l < "$STAMP_DIR/manifests/files.sha256") files)"
+
+  SIZE=$(du -sh "$STAMP_DIR" | awk '{print $1}')
+  SIZE_KB=$(du -sk "$STAMP_DIR" | awk '{print $1}')
+  DESTINATION="$STAMP_DIR"
+  cat > "$STAMP_DIR/backup-info.txt" <<EOF
+STATUS=ok
+KIND=usb
+TIMESTAMP=$(date -Is)
+DESTINATION=$DESTINATION
+SIZE=$SIZE
+SIZE_KB=$SIZE_KB
+SECRETS=encrypted
+SECRETS_CIPHER=aes-256-cbc-pbkdf2
+SOURCE=$USB_SOURCE
+SOURCE_TIMESTAMP=$ts
+LABEL=$LABEL
+UUID=$UUID
+EOF
+  write_stamp "$STAMP" < "$STAMP_DIR/backup-info.txt"
+}
+
+USB_SOURCE="full"
+if [[ "$MODE" == "usb" && "$USB_FULL" != "1" ]]; then
+  usb_copy_from_local
+fi
+
+if [[ "$USB_SOURCE" == "full" ]]; then
 mkdir -p "$STAMP_DIR"/{system,boot,applications,databases,config,manifests}
 
 backup_sqlite() {
@@ -222,6 +316,11 @@ encrypt_sensitive_in_stamp() {
            "$STAMP_DIR/config/stonepi/recover.passwd" \
            "$STAMP_DIR/config/stonepi/recover-proxy.token" \
            "$STAMP_DIR/config/stonepi/initial-admin.txt"; do
+    encrypt_backup_file "$f"
+  done
+  # Network backup sign-in (F26): SMB credentials, later the SFTP key and pinned host key.
+  for f in "$STAMP_DIR/config/stonepi/backup-network/"*; do
+    [[ -f "$f" && "$f" != *.pub && "$f" != *"$ENC_SUFFIX" ]] || continue
     encrypt_backup_file "$f"
   done
 }
@@ -320,6 +419,7 @@ log "Backup verified"
 log "Applications restarting"
 restart_apps
 trap - EXIT
+fi  # USB_SOURCE == full
 
 # Library content (opt-in, USB only). Runs after apps restart so downtime is
 # unchanged; a skipped/failed copy marks the run partial, never failed.
@@ -355,12 +455,18 @@ if [[ "$MODE" == "usb" ]]; then
 else
   echo "✓ Local backup written (single copy)"
 fi
-echo "✓ Applications stopped safely"
-echo "✓ SQLite databases backed up"
-echo "✓ Application data copied"
-echo "✓ System configuration copied"
-echo "✓ Backup verified"
-echo "✓ Applications restarted"
+if [[ "$USB_SOURCE" == "full" ]]; then
+  echo "✓ Applications stopped safely"
+  echo "✓ SQLite databases backed up"
+  echo "✓ Application data copied"
+  echo "✓ System configuration copied"
+  echo "✓ Backup verified"
+  echo "✓ Applications restarted"
+else
+  [[ "$USB_SOURCE" == "fresh" ]] && echo "✓ Fresh local backup made"
+  echo "✓ Local backup copied to USB (apps kept running)"
+  echo "✓ Every file checked (SHA-256)"
+fi
 echo
 echo "BACKUP COMPLETE"
 echo "Kind: $MODE"

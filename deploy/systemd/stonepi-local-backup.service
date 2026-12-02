@@ -1,6 +1,9 @@
 [Unit]
 Description=StonePi local (on-disk) backup
 After=local-fs.target
+# F26: send the new local copy to the network share (does nothing while Network is off).
+# OnSuccess= needs systemd 249+ (Pi OS Bookworm).
+OnSuccess=stonepi-network-backup.service
 
 [Service]
 Type=oneshot

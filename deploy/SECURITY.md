@@ -91,6 +91,8 @@ AI keys (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and the option
 
 ## Backup
 
-USB labelled `STONEPI-BACKUP` holds application data — treat the stick as sensitive.
+USB labelled `STONEPI-BACKUP` holds application data — treat the stick as sensitive. So does the **network share** (F26): use an account that can only write to the StonePi folder, and turn on **Encrypt the whole copy** if other people can read the share.
+
+Network backup sign-in lives outside the Vault in `/etc/stonepi/backup-network/` (`root:root`, `0700`; files `0600`), written by `stonepi-backup-helper` from stdin (never argv): `smb.cred` (SMB username/password, used as a `mount.cifs` credentials file), or `sftp_ed25519` (a key made on the Pi; key only, no SFTP passwords) plus `known_hosts`. The SFTP host key is pinned only after an admin confirms the fingerprint shown by **Test connection**; later connections use `StrictHostKeyChecking=yes`, so a changed host key stops the backup instead of sending it elsewhere. The share is mounted only during a run (`nosuid,nodev,noexec`, SMB 2.1 or newer). These files are encrypted in every backup like the other secrets. `backup.conf` holds no secrets; values written by the helper are validated and single-quoted because root sources the file.
 
 Sensitive files in each stamp are encrypted with AES-256-CBC (PBKDF2) using a Pi-local key at **`/etc/stonepi/backup.key`** (`root:root` mode `0600`): `vault.key`, every `/etc/stonepi/*.env`, `recover.passwd`, `recover-proxy.token`, and `initial-admin.txt` when present. The key is **never** copied into USB or local stamps. Local restore on the same Pi works automatically. After an SD-card failure, copy `backup.key` from your offline copy (or the old card) onto the new Pi before `stonepi-restore`. Older plaintext stamps still restore.

@@ -486,6 +486,73 @@ def maybe_emit_disk_warning(watch: dict[str, Any]) -> None:
         logger.debug("disk warning emit failed: %s", exc)
 
 
+# Network copies older than this when first seen (e.g. right after an upgrade) don't alert.
+NETWORK_EVENT_MAX_AGE_S = 2 * 86400
+# Dedupe keys already posted by this process (the collector calls us every pass; Notify
+# dedupes too, this just saves a POST a minute).
+_network_emitted: set[str] = set()
+
+
+def maybe_emit_network_backup(backup: dict[str, Any]) -> None:
+    """Alert on network backup results (F26): failed (on by default) and sent (opt-in).
+
+    One event per stamp: the dedupe key carries the stamp's time, so the collector can
+    call this on every pass. "Already on the share" checks never alert.
+    """
+    net = backup.get("network") if isinstance(backup.get("network"), dict) else {}
+    if not net or not net.get("enabled"):
+        return
+    status = str(net.get("status") or "").strip().lower()
+    stamp = str(net.get("timestamp") or "").strip()
+    if not stamp:
+        return
+    try:
+        when = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        if (datetime.now(timezone.utc) - when).total_seconds() > NETWORK_EVENT_MAX_AGE_S:
+            return
+    except ValueError:
+        return
+    destination = str(net.get("destination") or "the network share")
+    if status in {"failed", "error"}:
+        reason = str(net.get("reason") or "Unknown error")
+        event = {
+            "id": "system.network_backup_failed",
+            "source": "system",
+            "title": "Network backup failed",
+            "summary": f"{reason}. The local backup is fine.",
+            "severity": "warning",
+            "audience": "admin",
+            "dedupe_key": f"system.network_backup_failed:{stamp}",
+            "data": {"reason": reason, "destination": destination},
+            "url": "/settings?tab=backup",
+        }
+    elif status == "ok" and str(net.get("result") or "") in {"sent", "resent", "resent_missing"}:
+        event = {
+            "id": "system.network_backup_sent",
+            "source": "system",
+            "title": "Network backup sent",
+            "summary": f"{net.get('size') or 'Backup'} copied to {destination} and checked.",
+            "severity": "info",
+            "audience": "admin",
+            "dedupe_key": f"system.network_backup_sent:{stamp}",
+            "data": {"archive": str(net.get("archive") or ""), "destination": destination},
+            "url": "/settings?tab=backup",
+        }
+    else:
+        return
+    if event["dedupe_key"] in _network_emitted:
+        return
+    try:
+        from stonepi_contracts import emit_event
+
+        if emit_event(event) is not False:
+            _network_emitted.add(event["dedupe_key"])
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("network backup emit failed: %s", exc)
+
+
 def collect_system_health(cookies: dict[str, str] | None = None) -> dict[str, Any]:
     """Full platform health JSON for GET /system/health."""
     watch = display.watch_snapshot(cookies)

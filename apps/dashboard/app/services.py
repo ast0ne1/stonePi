@@ -547,8 +547,29 @@ def run_restore_drill(backup_path: str = "") -> tuple[bool, str]:
 
 
 def run_usb_restore(backup_path: str) -> tuple[bool, str]:
-    code, out = _helper_run(["restore", backup_path], timeout=600)
+    """Start a local/USB snapshot restore in its own unit and return.
+
+    The restore stops every app, the Dashboard included: run inside the Dashboard's unit it
+    was stopped along with it. The result lands in last-restore.txt (restore_status()).
+    """
+    code, out = _helper_run(["restore-start", backup_path], timeout=30)
     return code == 0, out
+
+
+def restore_status() -> dict:
+    """Result of the last snapshot restore started from the Dashboard (none if never)."""
+    path = Path("/var/lib/stonepi/last-restore.txt")
+    if not path.exists():
+        return {"status": "none"}
+    info: dict = {}
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                info[k.strip().lower()] = v.strip()
+    except OSError:
+        return {"status": "none"}
+    return info
 
 
 def failover_status() -> str:
@@ -556,6 +577,213 @@ def failover_status() -> str:
     if "failover=on" in (out or ""):
         return "on"
     return "off"
+
+
+# --- Network backup (F26) ---------------------------------------------------------------
+# Settings live in backup.conf and root-only files; everything goes through the helper.
+
+NETWORK_SMB_VERSIONS = ("3.1.1", "3.0", "2.1")
+USB_FRESH_CHOICES = (24, 72, 168, 0)  # hours; 0 = never make a fresh one
+
+
+def _key_values(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for line in (text or "").splitlines():
+        if "=" in line:
+            key, value = line.split("=", 1)
+            out[key.strip()] = value.strip()
+    return out
+
+
+def network_backup_status() -> dict:
+    """Network settings (no secrets) plus the last result, from `network-status`."""
+    code, out = _helper_run(["network-status"], timeout=15)
+    raw = _key_values(out) if code == 0 else {}
+    last = {k[len("LAST_"):].lower(): v for k, v in raw.items() if k.startswith("LAST_")}
+    restore = {k[len("RESTORE_"):].lower(): v for k, v in raw.items() if k.startswith("RESTORE_")}
+
+    def _int(key: str, default: int) -> int:
+        try:
+            return int(raw.get(key) or default)
+        except ValueError:
+            return default
+
+    return {
+        "available": code == 0,
+        "enabled": raw.get("NETWORK_ENABLED") == "1",
+        "protocol": raw.get("NETWORK_PROTOCOL") or "smb",
+        "host": raw.get("NETWORK_HOST") or "",
+        "port": raw.get("NETWORK_PORT") or "",
+        "share": raw.get("NETWORK_SHARE") or "",
+        "path": raw.get("NETWORK_PATH", "stonepi"),
+        "smb_version": raw.get("NETWORK_SMB_VERSION") or "3.0",
+        "sftp_user": raw.get("NETWORK_SFTP_USER") or "",
+        "encrypt": raw.get("NETWORK_ENCRYPT") == "1",
+        "keep_count": _int("NETWORK_KEEP_COUNT", 4),
+        "keep_days": _int("NETWORK_KEEP_DAYS", 0),
+        "smb_credentials": raw.get("SMB_CREDENTIALS") == "1",
+        "sftp_key": raw.get("SFTP_KEY") == "1",
+        "sftp_pubkey": raw.get("SFTP_PUBKEY") or "",
+        "host_trusted": raw.get("HOST_TRUSTED") == "1",
+        "usb_fresh_max_hours": _int("USB_FRESH_MAX_HOURS", 24),
+        "running": raw.get("RUNNING") == "1",
+        "last": last or {"status": "none"},
+        "restore": restore,
+    }
+
+
+def validate_network_settings(form: dict) -> tuple[list[str], str]:
+    """Turn the Network form into helper `KEY=VALUE` args. Returns (args, error)."""
+    import re
+
+    protocol = str(form.get("protocol") or "smb").strip().lower()
+    if protocol not in {"smb", "sftp"}:
+        return [], "Choose SMB or SFTP."
+    host = str(form.get("host") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,253}", host) or host.startswith("-"):
+        return [], "Enter the server's name or IP address (letters, digits, dots and dashes)."
+    port = str(form.get("port") or "").strip()
+    if port and (not port.isdigit() or not 1 <= int(port) <= 65535):
+        return [], "Port must be a number from 1 to 65535, or empty for the default."
+    path = str(form.get("path") or "").strip().strip("/")
+    if not re.fullmatch(r"[A-Za-z0-9._/ -]{0,200}", path) or ".." in path:
+        return [], "Folder may only use letters, digits, spaces and . _ - /"
+    args = [
+        f"NETWORK_PROTOCOL={protocol}",
+        f"NETWORK_HOST={host}",
+        f"NETWORK_PORT={int(port) if port else ''}",
+        f"NETWORK_PATH={path}",
+    ]
+    if protocol == "smb":
+        share = str(form.get("share") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._ $-]{1,80}", share):
+            return [], "Enter the share name (as set up on the server)."
+        version = str(form.get("smb_version") or "3.0").strip()
+        if version not in NETWORK_SMB_VERSIONS:
+            return [], "Choose an SMB version."
+        args += [f"NETWORK_SHARE={share}", f"NETWORK_SMB_VERSION={version}"]
+    else:
+        user = str(form.get("sftp_user") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._][A-Za-z0-9._-]{0,63}", user):
+            return [], "Enter the SFTP username on the server."
+        args.append(f"NETWORK_SFTP_USER={user}")
+    try:
+        keep_count = int(str(form.get("keep_count") or "4").strip())
+        keep_days = int(str(form.get("keep_days") or "0").strip() or 0)
+    except ValueError:
+        return [], "Keep settings must be whole numbers."
+    if not 1 <= keep_count <= 52:
+        return [], "Keep between 1 and 52 copies."
+    if not 0 <= keep_days <= 3650:
+        return [], "The age limit must be 0 (none) to 3650 days."
+    encrypt = str(form.get("encrypt") or "").lower() in {"1", "on", "true", "yes"}
+    args += [
+        f"NETWORK_KEEP_COUNT={keep_count}",
+        f"NETWORK_KEEP_DAYS={keep_days}",
+        f"NETWORK_ENCRYPT={'1' if encrypt else '0'}",
+    ]
+    return args, ""
+
+
+def save_network_settings(args: list[str]) -> tuple[bool, str]:
+    code, out = _helper_run(["network-config", *args], timeout=20)
+    return code == 0, out
+
+
+def set_network_enabled(enabled: bool) -> tuple[bool, str]:
+    code, out = _helper_run(["network-config", f"NETWORK_ENABLED={'1' if enabled else '0'}"], timeout=20)
+    return code == 0, out
+
+
+def set_smb_credentials(username: str, password: str, domain: str = "") -> tuple[bool, str]:
+    if not username or not password or any(c in username + password + domain for c in "\r\n"):
+        return False, "Enter the SMB username and password."
+    code, out = _helper_run(["network-smb-cred-set"], timeout=15, stdin=f"{username}\n{password}\n{domain}\n")
+    return code == 0, out
+
+
+def clear_smb_credentials() -> tuple[bool, str]:
+    code, out = _helper_run(["network-smb-cred-clear"], timeout=15)
+    return code == 0, out
+
+
+def create_sftp_key(replace: bool = False) -> tuple[bool, str]:
+    args = ["network-key-create"] + (["--replace"] if replace else [])
+    code, out = _helper_run(args, timeout=20)
+    return code == 0, out
+
+
+def network_test() -> dict:
+    """Run the connection test. Returns ok, reason, fingerprints (SFTP first contact), space."""
+    code, out = _helper_run(["network-test"], timeout=120)
+    result: dict = {"ok": False, "fingerprints": []}
+    for line in (out or "").splitlines():
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if key == "fingerprint":
+            result["fingerprints"].append(value.strip())
+        elif key in {"ok", "need_trust", "need_key"}:
+            result[key] = value.strip() == "1"
+        else:
+            result[key] = value.strip()
+    if code != 0 and not result.get("reason"):
+        result["reason"] = (out or "Connection test failed")[:300]
+    return result
+
+
+def trust_network_host(fingerprint: str) -> tuple[bool, str]:
+    import re
+
+    if not re.fullmatch(r"SHA256:[A-Za-z0-9+/=]{20,64}", fingerprint or ""):
+        return False, "That isn't a host key fingerprint."
+    code, out = _helper_run(["network-trust-host", fingerprint], timeout=30)
+    return code == 0, out
+
+
+def forget_network_host() -> tuple[bool, str]:
+    code, out = _helper_run(["network-forget-host"], timeout=15)
+    return code == 0, out
+
+
+def send_network_backup(force: bool = False) -> tuple[bool, str]:
+    args = ["backup-now", "network"] + (["--force"] if force else [])
+    code, out = _helper_run(args, timeout=30)
+    return code == 0, out
+
+
+def list_network_backups() -> dict:
+    """Copies on the share (mounts it, so only on request)."""
+    code, out = _helper_run(["network-list"], timeout=120)
+    try:
+        data = json.loads(out or "{}")
+    except json.JSONDecodeError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    copies = [c for c in data.get("copies") or [] if isinstance(c, dict)]
+    return {"ok": bool(data.get("ok")) and code == 0, "reason": str(data.get("reason") or out or "")[:300],
+            "copies": copies}
+
+
+NETWORK_COPY_RE = r"stonepi-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.zst(\.enc)?"
+
+
+def run_network_restore(name: str) -> tuple[bool, str]:
+    import re
+
+    if not re.fullmatch(NETWORK_COPY_RE, name or ""):
+        return False, "Not a StonePi network copy."
+    # Starts its own unit and returns: the restore stops the Dashboard too.
+    code, out = _helper_run(["network-restore", name], timeout=30)
+    return code == 0, out
+
+
+def set_usb_fresh_hours(hours: int) -> tuple[bool, str]:
+    if hours not in USB_FRESH_CHOICES:
+        return False, "Choose one of the listed ages."
+    code, out = _helper_run(["usb-config", f"USB_FRESH_MAX_HOURS={hours}"], timeout=15)
+    return code == 0, out
 
 
 def set_failover(on: bool) -> tuple[bool, str]:

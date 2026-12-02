@@ -1,5 +1,27 @@
 # Changelog — Dashboard
 
+## Unreleased
+
+### Added
+- **Settings → Backup: Local / USB / Network cards** (F26), one shape each: status, last run,
+  where, size and its action (Run now, the USB "make a fresh backup first if older than" setting,
+  Send now / Send again). **Network** section: SMB or SFTP, server, share or username, folder,
+  copies to keep and age limit, whole-copy encryption, SMB sign-in (password write-only, sent to
+  the helper on stdin), SFTP key with its public key to copy, **Test connection** (confirm the SFTP
+  host key fingerprint the first time) and Turn on / off (needs the Local schedule on). **Copies on
+  the share**: list on request and restore one (download, SHA-256 check, restore).
+- Health: a failed or stale network copy is **Attention**; alerts `system.network_backup_failed`
+  and `system.network_backup_sent` (one per run).
+
+### Fixed
+- **Restore** (local/USB snapshots) starts the restore in its own unit and returns, instead of
+  running it inside the Dashboard that the restore stops; **Last restore** shows how it went.
+  Snapshot paths containing `..` are refused.
+
+### Changed
+- The Schedule section explains how Local, Network and USB follow each other; its duplicate Run
+  button moved to the Local card.
+
 ## 0.7.0 — 2026-11-29
 
 ### Added

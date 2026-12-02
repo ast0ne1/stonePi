@@ -868,30 +868,65 @@
 <div class="settings-panels">
 <section class="card stack settings-panel-span-2">
   <h2 class="section-heading">{{ svg("backup") }} Backup/Restore</h2>
-  <p class="muted">Local keeps one on-disk copy for Recover. Offline USB sticks labelled <code>STONEPI-BACKUP</code> are for disaster recovery (SD failure). Full SD imaging still uses Cockpit. Run a restore drill before trusting a backup.</p>
+  <p class="muted">Local keeps one on-disk copy for Recover. USB sticks labelled <code>STONEPI-BACKUP</code> and the Network copy are for disaster recovery (SD failure). Full SD imaging still uses Cockpit. Run a restore drill before trusting a backup.</p>
   <p class="muted">Recovery Console password (user <code>stonepi</code>) is set under Settings → Vault as <strong>Recover password</strong> (at least 12 characters). It is written root-only to <code>/etc/stonepi/recover.passwd</code>, never stored in the Vault, and is not your portal login.</p>
 
-  <div class="backup-status-grid">
-    <div class="backup-status-col stack">
-      <h3>Local</h3>
-      <p class="pill"><span class="dot{% if backup_local.get('status') in ['ok', 'complete', 'success'] %} ok{% elif backup_local.get('status') in ['failed', 'error', 'skipped'] %} bad{% endif %}"></span>
-        {{ backup_local.get('status') or 'none' }}
-      </p>
-      <p>Timestamp: {{ backup_local.get('timestamp') or '—' }}</p>
-      <p>Destination: {{ backup_local.get('destination') or backup_local.get('path') or '—' }}</p>
-      <p>Size: {{ backup_local.get('size') or '—' }}</p>
+  <div class="backup-dest-grid">
+    {% for c in backup_cards %}
+    <div class="backup-dest card-inset stack" id="dest-{{ c.id }}">
+      <div class="backup-dest-head">
+        <h3>{{ c.title }}</h3>
+        <p class="pill"><span class="dot{% if c.state == 'ok' %} ok{% elif c.state == 'bad' %} bad{% elif c.state == 'warn' %} warn{% endif %}"></span>{{ c.state_label }}</p>
+      </div>
+      {% for line in c.lines %}<p class="backup-dest-line{% if line.muted %} muted{% endif %}">{{ line.text }}</p>{% endfor %}
+      {% if c.id == 'local' %}
+      <form method="post" action="/settings/backup/run-local" class="row-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <button class="btn btn-ghost btn-with-icon" type="submit" data-confirm="Run local backup now?" data-confirm-detail="Apps will stop briefly while a new local snapshot is written.{% if network.enabled %} The network copy follows it.{% endif %}" data-confirm-ok="Run backup">{{ svg('backup') }} Run now</button>
+      </form>
+      {% elif c.id == 'usb' %}
+      <form method="post" action="/settings/backup/usb" class="stack" id="usb">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <label>
+          Make a fresh backup first if the local one is older than
+          <select name="fresh_hours">
+            {% for hours, label in [(24, '24 hours'), (72, '3 days'), (168, '7 days'), (0, 'Never (always copy)')] %}
+            <option value="{{ hours }}" {% if network.usb_fresh_max_hours == hours %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="row-actions"><button class="btn btn-ghost" type="submit">Save</button></div>
+      </form>
+      {% elif c.id == 'network' %}
+      {% if network.enabled %}
+      <div class="row-actions">
+        <form method="post" action="/settings/backup/network/send">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button class="btn btn-ghost btn-with-icon" type="submit"{% if network.running %} disabled{% endif %}>{{ svg('backup') }} {% if network.running %}Sending…{% else %}Send now{% endif %}</button>
+        </form>
+        {% if c.already_sent and not network.running %}
+        <form method="post" action="/settings/backup/network/send">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="force" value="1" />
+          <button class="btn btn-ghost" type="submit" data-confirm="Send the latest local backup again?" data-confirm-detail="It's already on the share. This uploads it again and checks it; the apps keep running." data-confirm-ok="Send again">Send again</button>
+        </form>
+        {% endif %}
+      </div>
+      {% else %}
+      <p><a class="text-link" href="#network">Set up Network</a></p>
+      {% endif %}
+      {% endif %}
     </div>
-    <div class="backup-status-col stack">
-      <h3>Offline (USB)</h3>
-      <p class="pill"><span class="dot{% if backup_usb.get('status') in ['ok', 'complete', 'success'] %} ok{% elif backup_usb.get('status') in ['failed', 'error', 'skipped'] %} bad{% endif %}"></span>
-        {{ backup_usb.get('status') or 'none' }}
-      </p>
-      <p>Timestamp: {{ backup_usb.get('timestamp') or '—' }}</p>
-      <p>Destination: {{ backup_usb.get('destination') or backup_usb.get('path') or '—' }}</p>
-      <p>Size: {{ backup_usb.get('size') or '—' }}</p>
-    </div>
+    {% endfor %}
   </div>
 
+  {% if last_restore and last_restore.get('status') not in [none, 'none'] %}
+  <p>Last restore: <strong>{% if last_restore.get('status') == 'ok' %}done{% elif last_restore.get('status') == 'failed' %}failed{% else %}running{% endif %}</strong>
+    {% if last_restore.get('path') %} · <code>{{ last_restore.get('path') }}</code>{% endif %}
+    {% if last_restore.get('timestamp') %} · {{ last_restore.get('timestamp') }}{% endif %}
+    {% if last_restore.get('status') != 'ok' and last_restore.get('reason') %} · {{ last_restore.get('reason') }}{% endif %}
+  </p>
+  {% endif %}
   <p>Last drill: <strong>{{ drill.get('status') or 'none' }}</strong>
     {% if drill.get('timestamp') %} · {{ drill.get('timestamp') }}{% endif %}
     {% if drill.get('fails') %} · {{ drill.get('fails') }} failures{% endif %}
@@ -909,8 +944,8 @@
 </section>
 
 <section class="card stack settings-panel-span-2">
-  <h2 class="section-heading">{{ svg("backup") }} Local schedule</h2>
-  <p class="muted">One copy at <code>/var/backups/stonepi/current</code>. Does not survive SD failure — keep USB offline backups too.</p>
+  <h2 class="section-heading">{{ svg("backup") }} Schedule</h2>
+  <p class="muted">The local backup keeps one copy at <code>/var/backups/stonepi/current</code>, which doesn't survive SD failure. When Network is on, the network copy is sent right after each local backup; a USB stick gets a copy of it when plugged in.</p>
   <form method="post" action="/settings/backup/schedule" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
     <label class="inline">
@@ -943,10 +978,143 @@
       <button class="btn btn-primary" type="submit">Save schedule</button>
     </div>
   </form>
-  <form method="post" action="/settings/backup/run-local" class="row-actions">
+</section>
+
+<section class="card stack settings-panel-span-2" id="network">
+  <h2 class="section-heading">{{ svg("backup") }} Network</h2>
+  <p class="muted">Sends the latest local backup to a NAS or another computer after every successful local backup, as one file. The copy is read back and its checksum compared before old copies are removed. If the network copy fails, the local backup still counts.</p>
+  {% if not network.available %}
+  <p class="muted">Network settings are only available on the Pi.</p>
+  {% endif %}
+
+  <form method="post" action="/settings/backup/network/save" class="stack net-form" autocomplete="off">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-    <button class="btn btn-ghost btn-with-icon" type="submit" data-confirm="Run local backup now?" data-confirm-detail="Apps will stop briefly while a new local snapshot is written." data-confirm-ok="Run backup">{{ svg('backup') }} Run local backup now</button>
+    <fieldset class="net-protocol">
+      <legend>Connect with</legend>
+      <div class="net-proto-row">
+        <label class="inline"><input type="radio" id="net-proto-smb" name="protocol" value="smb" {% if network.protocol != 'sftp' %}checked{% endif %} /> SMB (Windows share, most NAS)</label>
+        <label class="inline"><input type="radio" id="net-proto-sftp" name="protocol" value="sftp" {% if network.protocol == 'sftp' %}checked{% endif %} /> SFTP (SSH)</label>
+      </div>
+      <div class="net-fields stack">
+        <label>Server address <input type="text" name="host" value="{{ network.host }}" placeholder="192.168.0.10 or nas.home" required /></label>
+        <label>Port <input type="text" name="port" value="{{ network.port }}" inputmode="numeric" placeholder="445 (SMB) / 22 (SFTP)" /></label>
+        <div class="net-smb-only stack">
+          <label>Share <input type="text" name="share" value="{{ network.share }}" placeholder="backups" /></label>
+          <label>Username <input type="text" name="smb_user" value="" placeholder="{% if network.smb_credentials %}Saved — enter a new one to replace it{% else %}Account on the server{% endif %}" autocomplete="off" /></label>
+          <label>Password <input type="password" name="smb_password" value="" placeholder="{% if network.smb_credentials %}Saved{% endif %}" autocomplete="new-password" /></label>
+          <details>
+            <summary>More SMB options</summary>
+            <div class="stack">
+              <label>Domain or workgroup <input type="text" name="smb_domain" value="" placeholder="Usually empty" /></label>
+              <label>SMB version
+                <select name="smb_version">
+                  {% for v in ['3.1.1', '3.0', '2.1'] %}<option value="{{ v }}" {% if network.smb_version == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+                </select>
+              </label>
+            </div>
+          </details>
+        </div>
+        <div class="net-sftp-only stack">
+          <label>Username <input type="text" name="sftp_user" value="{{ network.sftp_user }}" placeholder="Account on the server" /></label>
+          <p class="muted">SFTP signs in with a key the Pi makes (below), never a password.</p>
+        </div>
+        <label>Folder <input type="text" name="path" value="{{ network.path }}" placeholder="stonepi" /></label>
+        <p class="muted">Copies go in a folder named after this Pi inside it. A relative SFTP folder is under the account's home.</p>
+        <label>Copies to keep
+          <input type="number" name="keep_count" min="1" max="52" value="{{ network.keep_count }}" />
+        </label>
+        <label>Also remove copies older than (days)
+          <input type="number" name="keep_days" min="0" max="3650" value="{{ network.keep_days }}" />
+        </label>
+        <p class="muted">0 days means no age limit. The newest copy always stays, and other files in the folder are never touched.</p>
+        <label class="inline">
+          <input type="checkbox" name="encrypt" value="1" {% if network.encrypt %}checked{% endif %} />
+          Encrypt the whole copy
+        </label>
+        <p class="muted">Passwords and keys inside are always encrypted. Restoring them needs the backup key, so keep its offline copy.</p>
+      </div>
+    </fieldset>
+    <div class="row-actions">
+      <button class="btn btn-primary" type="submit">Save</button>
+    </div>
   </form>
+
+  {% if network.protocol == 'smb' and network.smb_credentials %}
+  <form method="post" action="/settings/backup/network/smb-clear" class="row-actions" data-confirm="Remove the saved SMB sign-in?" data-confirm-detail="Network backups will fail until a new one is saved." data-confirm-ok="Remove">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <span class="muted">SMB sign-in saved.</span>
+    <button class="btn btn-ghost" type="submit">Remove sign-in</button>
+  </form>
+  {% endif %}
+
+  {% if network.protocol == 'sftp' %}
+  <div class="stack">
+    <h3>SFTP key</h3>
+    {% if network.sftp_key %}
+    <p class="muted">Add this line to <code>~/.ssh/authorized_keys</code> for <strong>{{ network.sftp_user or 'the account' }}</strong> on the server.</p>
+    <textarea class="net-pubkey" readonly rows="3">{{ network.sftp_pubkey }}</textarea>
+    <form method="post" action="/settings/backup/network/key" class="row-actions" data-confirm="Make a new key?" data-confirm-detail="The old key stops working: add the new one to the server before the next backup." data-confirm-ok="New key">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input type="hidden" name="replace" value="1" />
+      <button class="btn btn-ghost" type="submit">Make a new key</button>
+    </form>
+    {% else %}
+    <form method="post" action="/settings/backup/network/key" class="row-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <button class="btn btn-primary" type="submit">Create key</button>
+    </form>
+    {% endif %}
+    {% if network.host_trusted %}
+    <form method="post" action="/settings/backup/network/forget-host" class="row-actions" data-confirm="Forget {{ network.host }}'s host key?" data-confirm-detail="The next Test connection asks you to confirm it again." data-confirm-ok="Forget">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <span class="muted">Host key confirmed for {{ network.host }}.</span>
+      <button class="btn btn-ghost" type="submit">Forget host key</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="stack">
+    <h3>Check and turn on</h3>
+    <form method="post" action="/settings/backup/network/test" class="row-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <button class="btn btn-ghost btn-with-icon" type="submit"{% if not network.host %} disabled{% endif %}>{{ svg('check') }} Test connection</button>
+      <span class="muted">Writes a small file, reads it back and removes it.</span>
+    </form>
+    {% if network_test %}
+      {% if network_test.ok %}
+      <p class="pill"><span class="dot ok"></span>Connection works{% if network_test.avail_kb %} · {{ (network_test.avail_kb | int / 1048576) | round(1) }} GB free{% endif %}{% if network_test.copies %} · {{ network_test.copies }} copies there{% endif %}</p>
+      {% elif network_test.need_trust %}
+      <p>First connection to <strong>{{ network.host }}</strong>. Compare this fingerprint with the one the server shows (for example <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> on the server), then confirm it:</p>
+      <ul class="vault-list">
+        {% for fp in network_test.fingerprints %}
+        <li class="vault-row">
+          <div class="vault-row-text"><code>{{ fp }}</code></div>
+          <form method="post" action="/settings/backup/network/trust">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="fingerprint" value="{{ fp.split(' ')[0] }}" />
+            <button class="btn btn-ghost" type="submit">Confirm</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="pill"><span class="dot bad"></span>{{ network_test.reason or 'Connection test failed' }}</p>
+      {% endif %}
+    {% endif %}
+    <form method="post" action="/settings/backup/network/enable" class="row-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      {% if network.enabled %}
+      <input type="hidden" name="enabled" value="0" />
+      <span class="pill"><span class="dot ok"></span>Network backup is on</span>
+      <button class="btn btn-ghost" type="submit" data-confirm="Turn off network backup?" data-confirm-detail="Copies already on the share stay there." data-confirm-ok="Turn off">Turn off</button>
+      {% else %}
+      <input type="hidden" name="enabled" value="1" />
+      <button class="btn btn-primary" type="submit"{% if not network.host %} disabled{% endif %}>Turn on network backup</button>
+      <span class="muted">Needs the Local schedule on.</span>
+      {% endif %}
+    </form>
+  </div>
 </section>
 
 {% if backup_snapshots %}
@@ -975,6 +1143,45 @@
 {% else %}
 <section class="card stack settings-panel-span-2">
   <p class="muted">No snapshots yet. Enable local schedule (or Run now), or plug in <code>STONEPI-BACKUP</code> and refresh.</p>
+</section>
+{% endif %}
+{% if network.host %}
+<section class="card stack settings-panel-span-2" id="copies">
+  <h2 class="section-heading">{{ svg("backup") }} Copies on the share</h2>
+  <p class="muted">Restoring downloads the copy, checks its SHA-256, then restores it like a local snapshot (apps stop while data and config are replaced).</p>
+  {% if network.restore and network.restore.status %}
+  <p class="pill"><span class="dot{% if network.restore.status == 'ok' %} ok{% elif network.restore.status == 'failed' %} bad{% else %} warn{% endif %}"></span>
+    Last restore from the share: {{ network.restore.name }} ·
+    {% if network.restore.status == 'ok' %}done{% elif network.restore.status == 'failed' %}failed: {{ network.restore.reason }}{% else %}{{ network.restore.reason or 'running' }}{% endif %}
+  </p>
+  {% endif %}
+  {% if network_copies is defined and network_copies %}
+    {% if not network_copies.ok %}
+    <p class="pill"><span class="dot bad"></span>{{ network_copies.reason or "Couldn't list the share" }}</p>
+    {% elif not network_copies.copies %}
+    <p class="muted">No copies on the share yet.</p>
+    {% else %}
+    <ul class="vault-list">
+      {% for copy in network_copies.copies %}
+      <li class="vault-row">
+        <div class="vault-row-text">
+          <strong>{{ copy.name }}</strong>
+          <span class="chip">network</span>
+          {% if copy.encrypted %}<span class="chip">encrypted</span>{% endif %}
+          <p class="muted">Backup from {{ copy.when or copy.source_timestamp or 'unknown' }} · {{ ((copy.bytes or 0) / 1048576) | round(1) }} MB</p>
+        </div>
+        <form method="post" action="/settings/backup/restore" data-confirm="Restore {{ copy.name }}?" data-confirm-detail="It is downloaded and checked first. Then apps stop while application data and config are replaced from it." data-confirm-ok="Restore">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="network_name" value="{{ copy.name }}" />
+          <button class="btn btn-ghost" type="submit">Restore</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  {% else %}
+  <p><a class="btn btn-ghost" href="/settings?tab=backup&amp;net_copies=1#copies">Show copies on the share</a></p>
+  {% endif %}
 </section>
 {% endif %}
 </div>

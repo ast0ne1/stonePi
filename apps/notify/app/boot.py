@@ -213,6 +213,7 @@ def configure_all() -> None:
                     "studio.site_published": True,
                     "system.disk_warning": True,
                     "system.ai_unavailable": True,
+                    "system.network_backup_failed": True,
                     "carthing.spotify_expiring": True,
                     "carthing.spotify_expired": True,
                 }

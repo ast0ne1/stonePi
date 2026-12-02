@@ -64,6 +64,7 @@ else
 fi
 apt-get -o DPkg::Lock::Timeout=300 install -y python3 python3-venv python3-pip rsync nginx avahi-daemon \
   avahi-utils sqlite3 cockpit libnss-mdns fonts-liberation curl tesseract-ocr acl unattended-upgrades \
+  cifs-utils zstd sshfs \
   "${CHROMIUM_LIBS[@]}"
 # adb is only for the optional Car Thing panel: a missing package must not stop the install.
 if ! apt-get -o DPkg::Lock::Timeout=300 install -y adb; then
@@ -733,6 +734,7 @@ install -m 755 "$DEST/deploy/backup/stonepi-backup.sh" /usr/local/sbin/stonepi-b
 install -m 755 "$DEST/deploy/backup/stonepi-restore.sh" /usr/local/sbin/stonepi-restore
 install -m 755 "$DEST/deploy/backup/stonepi-restore-drill.sh" /usr/local/sbin/stonepi-restore-drill
 install -m 755 "$DEST/deploy/backup/stonepi-backup-helper.sh" /usr/local/sbin/stonepi-backup-helper
+install -m 755 "$DEST/deploy/backup/stonepi-network-backup.sh" /usr/local/sbin/stonepi-network-backup
 install -m 755 "$DEST/deploy/backup/stonepi-backup-library.py" /usr/local/sbin/stonepi-backup-library
 install -m 755 "$DEST/deploy/backup/stonepi-failover-monitor.sh" /usr/local/sbin/stonepi-failover-monitor
 install -m 755 "$DEST/deploy/stonepi-tailscale-acl.sh" /usr/local/sbin/stonepi-tailscale-acl
@@ -796,6 +798,18 @@ LOCAL_CADENCE=weekly
 LOCAL_WEEKDAY=Sun
 LOCAL_TIME=03:30
 LOCAL_ROOT=/var/backups/stonepi
+NETWORK_ENABLED=0
+NETWORK_PROTOCOL=smb
+NETWORK_HOST=
+NETWORK_PORT=
+NETWORK_SHARE=
+NETWORK_PATH=stonepi
+NETWORK_SMB_VERSION=3.0
+NETWORK_SFTP_USER=
+NETWORK_ENCRYPT=0
+NETWORK_KEEP_COUNT=4
+NETWORK_KEEP_DAYS=0
+USB_FRESH_MAX_HOURS=24
 EOF
   chmod 644 "$CONF/backup.conf"
 fi
@@ -822,8 +836,29 @@ LOCAL_TIME=03:30
 LOCAL_ROOT=/var/backups/stonepi
 EOF
 fi
+# Network backup (F26) keys on upgrades; values are set with stonepi-backup-helper network-config.
+if [[ -f "$CONF/backup.conf" ]] && ! grep -q '^NETWORK_ENABLED=' "$CONF/backup.conf" 2>/dev/null; then
+  cat >> "$CONF/backup.conf" <<'EOF'
+NETWORK_ENABLED=0
+NETWORK_PROTOCOL=smb
+NETWORK_HOST=
+NETWORK_PORT=
+NETWORK_SHARE=
+NETWORK_PATH=stonepi
+NETWORK_SMB_VERSION=3.0
+NETWORK_ENCRYPT=0
+NETWORK_KEEP_COUNT=4
+NETWORK_KEEP_DAYS=0
+EOF
+fi
+for key_default in NETWORK_SFTP_USER= USB_FRESH_MAX_HOURS=24; do
+  if [[ -f "$CONF/backup.conf" ]] && ! grep -q "^${key_default%%=*}=" "$CONF/backup.conf" 2>/dev/null; then
+    echo "$key_default" >> "$CONF/backup.conf"
+  fi
+done
 mkdir -p /var/backups/stonepi
 chmod 755 /var/backups/stonepi
+install -d -m 700 -o root -g root "$CONF/backup-network" /mnt/stonepi-network
 
 # Persistent, size-bounded journal.
 mkdir -p /etc/systemd/journald.conf.d
@@ -866,7 +901,7 @@ nginx -t
 systemctl enable nginx >/dev/null 2>&1 || true
 systemctl reload nginx 2>/dev/null || systemctl restart nginx
 
-for unit in stonepi-auth stonepi-dashboard stonepi-notify stonepi-newscast stonepi-fileserve stonepi-eventtrakr stonepi-pinboard stonepi-studio stonepi-pricescout stonepi-sportguide stonepi-pricewatch stonepi-library stonepi-ripple stonepi-radio stonepi-agentlink stonepi-kiwix stonepi-carthing stonepi-backup stonepi-local-backup stonepi-recover stonepi-failover-monitor; do
+for unit in stonepi-auth stonepi-dashboard stonepi-notify stonepi-newscast stonepi-fileserve stonepi-eventtrakr stonepi-pinboard stonepi-studio stonepi-pricescout stonepi-sportguide stonepi-pricewatch stonepi-library stonepi-ripple stonepi-radio stonepi-agentlink stonepi-kiwix stonepi-carthing stonepi-backup stonepi-local-backup stonepi-network-backup stonepi-recover stonepi-failover-monitor; do
   if [[ -f "$DEST/deploy/systemd/${unit}.service" ]]; then
     cp "$DEST/deploy/systemd/${unit}.service" "/etc/systemd/system/${unit}.service"
   fi

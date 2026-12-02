@@ -1,0 +1,15 @@
+[Unit]
+Description=StonePi network backup (send the latest local backup to a network share)
+Wants=network-online.target
+After=network-online.target local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/stonepi-network-backup
+User=root
+Nice=10
+IOSchedulingClass=idle
+# Packing plus up to three upload attempts over Wi-Fi.
+TimeoutStartSec=4h
+StandardOutput=journal
+StandardError=journal

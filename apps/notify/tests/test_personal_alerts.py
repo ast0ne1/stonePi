@@ -363,7 +363,8 @@ def test_approve_all_except_admin_only():
     stonepi_notify.save_prefs({"events": {"studio.site_published": {"approved": False, "admin_only": True, "urgent": False}}})
     r = _post(admin(), "/alerts/approve-recommended")
     location = r.headers["location"]
-    assert "Disk%20warning" in location and "AI%20unavailable%20left%20for%20you%20to%20decide" in location
+    assert "Disk%20warning" in location and "AI%20unavailable" in location
+    assert "Network%20backup%20failed" in location and "left%20for%20you%20to%20decide" in location
     events = stonepi_notify.load_prefs()["events"]
     assert events["pricewatch.price_drop"]["approved"] is True
     assert events["studio.site_published"] == {"approved": True, "admin_only": True, "urgent": False}  # flags kept
