@@ -283,6 +283,22 @@
           </div>
         </fieldset>
         <fieldset class="stack">
+          <legend>Season's Greetings</legend>
+          <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.on" /><span>Show it on the screensaver during Christmas and Hanukkah</span></label>
+          <p class="hint">A Christmas tree that fills up through December (1–26 December) and a hanukkiah lit night by night, with a thought for the day. It takes over the style above while a holiday is on; the rest of the year your style shows as usual. The Season's Greetings widget on a page uses these settings too.</p>
+          <div class="ct-grid">
+            <label>When both are on<select data-bind="idle.saver.seasons.overlap">{% for o in cat.season_overlaps %}<option value="{{ o.id }}">{{ o.label }}</option>{% endfor %}</select></label>
+            <label>Turn length (minutes)<input type="number" min="1" max="240" data-bind="idle.saver.seasons.rotate_min" /></label>
+            <label>Evening starts at (hour)<input type="number" min="0" max="23" data-bind="idle.saver.seasons.evening_hour" /></label>
+            <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.thought" /><span>Thought for the day</span></label>
+            <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.motion" /><span>Animate flames and snow</span></label>
+            <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.time" /><span>Show time</span></label>
+            <label>Widget: move to the next scene<select data-bind="idle.saver.seasons.widget_rotate_min" data-bind-number>{% for m in cat.season_widget_rotate %}<option value="{{ m }}">{{ "Only when tapped" if not m else "Every minute" if m == 1 else "Every " ~ m ~ " minutes" }}</option>{% endfor %}</select></label>
+          </div>
+          <p class="hint">Candles are lit at sunset at the weather location (Look → Weather location); without one, at the evening hour. The time sits where Screensaver time puts it. Turn length is for <em>Take turns</em>. If the panel stutters, turn off the animation.</p>
+          <p class="hint">The widget has three scenes: the tree, the hanukkiah and both side by side. It opens on the screensaver's scene; tap it for the next one. A holiday that isn't on shows as it looks before or after it.</p>
+        </fieldset>
+        <fieldset class="stack">
           <legend>Screensaver clock</legend>
           <label class="check"><input type="checkbox" data-bind="clock.saver.separate" /><span>Give the screensaver its own face and colours</span></label>
           <p class="hint" data-ct-saver-clock-note hidden></p>
@@ -299,7 +315,7 @@
             </div>
           </div>
         </fieldset>
-        <fieldset class="stack" data-ct-saver-pane="logo pipes web pixelworld starfield mystify flowerbox maze">
+        <fieldset class="stack" data-ct-saver-pane="logo pipes web pixelworld starfield mystify flowerbox maze" data-ct-saver-time>
           <legend>Screensaver time</legend>
           <p class="hint">Where the time sits when <strong>Show time</strong> is on, for every animated style (Matrix has its own). It uses the screensaver clock's face and colours at every size.</p>
           <div class="ct-grid">

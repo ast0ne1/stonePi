@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from stonepi_display import carthing
 
-from app import __asset_rev__, __version__, music, radio, state
+from app import __asset_rev__, __version__, music, radio, seasons, state
 from app.config import ROOT_DIR
 
 templates = Jinja2Templates(directory=str(ROOT_DIR / "app" / "templates"))
@@ -178,6 +178,12 @@ def _widget(widget: dict, config: dict | None = None, web_names: dict[str, str] 
         }
     if wid in ("clock", "weather", "time", "audio", "pixelworld"):
         return {**view, "kind": wid, "edge": wid == "pixelworld" and full_h}
+    if wid == "seasons":
+        cfg = config or carthing.default_config()
+        ss = _seasons(cfg, pages=True)
+        return {**view, "kind": "seasons", "ss": ss, "stars": seasons.STARS, "flakes": seasons.FLAKES, "edge": full_h,
+                "page": seasons.PAGE_VIEWS.index(ss["view"]) if ss["active"] else 0,
+                "rotate_ms": int(_season_opts(cfg).get("widget_rotate_min") or 0) * 60_000}
     if wid == "music":
         np = _np(NP_AGE["widget"])
         cfg = config or carthing.default_config()
@@ -245,6 +251,8 @@ def _page_view(caller: Caller, index: int) -> dict[str, Any]:
         kind = "audio"  # Spotify / Radio launcher edge to edge under the strip
     elif kind == "full" and cols and cols[0] and cols[0][0].get("kind") == "pixelworld":
         kind = "pixelworld"  # live town edge to edge under the strip
+    elif kind == "full" and cols and cols[0] and cols[0][0].get("kind") == "seasons":
+        kind = "seasons"  # the scene edge to edge under the strip
     elif kind == "full" and cols and cols[0] and cols[0][0].get("edge") and cols[0][0].get("kind") in ("radio", "music_skin"):
         kind = "radio"  # Radio player edge to edge (Radio, or Spotify in Radio's theme)
     elif kind == "full" and cols and cols[0] and cols[0][0].get("edge"):
@@ -584,11 +592,23 @@ def radio_art(request: Request, u: str = ""):
     return Response(body, media_type=media_type, headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
+def _season_opts(config: dict) -> dict[str, Any]:
+    return (config.get("idle") or {}).get("saver", {}).get("seasons") or carthing.SAVER_DEFAULTS["seasons"]
+
+
+def _seasons(config: dict, pages: bool = False) -> dict[str, Any]:
+    """Season's Greetings (F30) for now, from the Idle options and the weather place (for sunset)."""
+    return seasons.season(_season_opts(config), config.get("weather") or {}, pages=pages)
+
+
 @router.get("/v/saver", response_class=HTMLResponse)
 def view_saver(request: Request):
     caller = _caller(request)
     if not caller.ok:
         return _denied(request, caller)
+    ss = _seasons(caller.config) if caller.config["idle"]["saver"].get("seasons", {}).get("on") else None
+    # With the takeover on, every screensaver carries when to look again (midnight, sunset, a turn).
+    watch = {"season_next": ss["next_ms"] if ss else None}
     show = caller.config["idle"]["show"]
     if _music_cfg(caller.config)["saver_artwork"]:
         # Artwork while something plays: Spotify first, then Radio on the panel's Play on output.
@@ -598,9 +618,11 @@ def view_saver(request: Request):
         if np:
             skin = _saver_skin(caller.config, np)
             if skin:
-                return _render(request, "saver.html", caller, {"skin": skin, "weather": None, "live": None, "saver_clock": _saver_clock(caller.config)})
+                return _render(request, "saver.html", caller, {"skin": skin, "weather": None, "live": None, "saver_clock": _saver_clock(caller.config), **watch})
             look = _music_options(caller.config)
-            return _render(request, "saver.html", caller, {"music": np, "music_look": {"look": look["look"], "accent": look["accent"]}, "weather": None, "live": None, "saver_clock": _saver_clock(caller.config)})
+            return _render(request, "saver.html", caller, {"music": np, "music_look": {"look": look["look"], "accent": look["accent"]}, "weather": None, "live": None, "saver_clock": _saver_clock(caller.config), **watch})
+    if ss and ss["active"]:
+        return _render(request, "saver.html", caller, {"seasons": ss, "ss_stars": seasons.STARS, "ss_flakes": seasons.FLAKES, "weather": None, "live": None, "saver_clock": _saver_clock(caller.config), **watch})
     if caller.config["idle"]["saver"]["style"] == "web":
         opts = caller.config["idle"]["saver"]["web"]
         names = state.web_page_names(caller.panel)
@@ -610,10 +632,10 @@ def view_saver(request: Request):
             # How often the panel asks; the panel keeps the snapshot for the page's refresh time.
             "every_s": WEB_WIDGET_EVERY_S,
         }
-        return _render(request, "saver.html", caller, {"web": web, "weather": None, "live": None, "saver_clock": _saver_clock(caller.config)})
+        return _render(request, "saver.html", caller, {"web": web, "weather": None, "live": None, "saver_clock": _saver_clock(caller.config), **watch})
     if caller.config["idle"]["saver"]["style"] != "clock":
         # Date, weather and the live line are clock-only; the animations need no data.
-        return _render(request, "saver.html", caller, {"weather": None, "live": None, "saver_clock": _saver_clock(caller.config)})
+        return _render(request, "saver.html", caller, {"weather": None, "live": None, "saver_clock": _saver_clock(caller.config), **watch})
     live = None
     if show.get("live_line") == "radio":
         now = radio.now_playing(NP_AGE["saver"], _radio_cfg(caller.config)["output"])
@@ -636,6 +658,7 @@ def view_saver(request: Request):
             "weather": state.weather(caller.config) if show.get("weather") else None,
             "live": live,
             "saver_clock": _saver_clock(caller.config),
+            **watch,
         },
     )
 

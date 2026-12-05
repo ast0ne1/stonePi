@@ -1,6 +1,7 @@
 {% from "_icons.html" import icon %}
 {% import "_music.html" as mu %}
 {% import "_radio.html" as ra %}
+{% import "_seasons.html" as ssn %}
 {% set saver = config.idle.saver %}
 {#- The screensaver clock's face: its own once it's set apart (U13), else the widgets'. -#}
 {% set sv_face = saver_clock.face %}
@@ -35,6 +36,12 @@
   </div>
   {%- set st = (config.music or {}).get("saver_time") or {"show": true, "pos": "top-right", "size": "small", "backing": false} %}
   {% if st.show %}{{ saver_time(st.pos, st.size, st.backing) }}{% endif %}
+</div>
+{% elif seasons %}
+{#- Season's Greetings (F30) takes over the chosen style while a holiday is on. -#}
+<div class="saver-inner saver-seasons">
+  {{ ssn.scene(seasons, ss_stars, ss_flakes, "saver") }}
+  {% if seasons.show_time %}{{ corner_time }}{% endif %}
 </div>
 {% elif web %}
 {#- Web page (F14): Notify's snapshot of the page, kept for the page's refresh time (Notify → Web pages). -#}
@@ -98,3 +105,5 @@
   {% if live %}<p class="live"><span class="live-label">{{ live.label }}</span> {{ live.text }}</p>{% endif %}
 </div>
 {% endif %}
+{#- Season's Greetings on: panel.js fetches the screensaver again at this time (UTC ms). -#}
+{% if season_next %}<i hidden data-season-next="{{ season_next }}"></i>{% endif %}

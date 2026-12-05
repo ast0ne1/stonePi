@@ -308,6 +308,8 @@ def test_screensaver_style_defaults_and_old_configs():
         "mystify": {"speed": "normal", "shapes": 2, "trail": "normal", "time": False},
         "flowerbox": {"speed": "normal", "colors": "checker", "time": False},
         "maze": {"speed": "normal", "walls": "brick", "rat": True, "time": False},
+        "seasons": {"on": False, "overlap": "auto", "rotate_min": 5, "evening_hour": 17,
+                    "thought": True, "motion": True, "time": True, "widget_rotate_min": 0},
     }
 
 

@@ -1,0 +1,155 @@
+{#- Season's Greetings (F30): the screensaver takeover and the full-page widget. The Pi picks the
+    scene (app/seasons.py); panel.js turns the thoughts and reloads at data-ss-next (UTC ms). -#}
+
+{% macro sky(stars) -%}
+<svg class="ss-sky" viewBox="0 0 800 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  {% for group in stars.groups %}
+  <g class="ss-twinkle ss-twinkle-{{ loop.index0 }}">
+    {% for s in group %}<circle cx="{{ s.x }}" cy="{{ s.y }}" r="{{ s.s }}" fill="#dfe8ff" opacity="0.8"/>{% endfor %}
+  </g>
+  {% endfor %}
+  {% for s in stars.sparkles %}
+  <g transform="translate({{ s.x }},{{ s.y }})"><g class="ss-sparkle" style="animation-delay:{{ s.delay }}s">
+    <path d="M0,-{{ s.s }} L1.2,-1.2 L{{ s.s }},0 L1.2,1.2 L0,{{ s.s }} L-1.2,1.2 L-{{ s.s }},0 L-1.2,-1.2 Z" fill="#f4f7ff"/>
+    <circle r="1.8" fill="#fff"/>
+  </g></g>
+  {% endfor %}
+</svg>
+<i class="ss-shoot ss-shoot-0" aria-hidden="true"></i><i class="ss-shoot ss-shoot-1" aria-hidden="true"></i>
+{%- endmacro %}
+
+{% macro tree(t, p) -%}
+<svg class="ss-svg" viewBox="0 0 440 480" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+  <defs>
+    <linearGradient id="{{ p }}-needles" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f7d4f"/><stop offset="1" stop-color="#14462c"/></linearGradient>
+    <radialGradient id="{{ p }}-star-glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity="0.9"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="{{ p }}-tree-warmth" cx="0.5" cy="0.6" r="0.5"><stop offset="0" stop-color="#ffcf7a" stop-opacity="{{ t.warmth }}"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse class="ss-breathe" cx="220" cy="250" rx="230" ry="230" fill="url(#{{ p }}-tree-warmth)"/>
+  <ellipse cx="220" cy="446" rx="215" ry="22" fill="#e8eef6" opacity="0.9"/>
+  <rect x="205" y="388" width="30" height="46" rx="3" fill="#5b3a24"/>
+  {% for d in t.tiers %}<path d="{{ d }}" fill="url(#{{ p }}-needles)" stroke="#0e3a22" stroke-width="1.5"/>{% endfor %}
+  {% for d in t.garlands %}<path class="ss-beads" d="{{ d }}" fill="none" stroke="#f0cf6a" stroke-width="4" stroke-linecap="round" stroke-dasharray="0.1 8"/>{% endfor %}
+  {% for b in t.baubles %}
+  <circle cx="{{ b.x }}" cy="{{ b.y }}" r="{{ b.r }}" fill="{{ b.c }}"/>
+  <circle class="ss-shine ss-shine-{{ b.g }}" cx="{{ (b.x - b.r * 0.35)|round(1) }}" cy="{{ (b.y - b.r * 0.35)|round(1) }}" r="{{ (b.r * 0.3)|round(1) }}" fill="#fff" opacity="0.55"/>
+  {% endfor %}
+  {% for group in t.light_groups %}
+  <g class="ss-chase ss-chase-{{ loop.index0 }}">
+    {% for l in group %}<circle cx="{{ l.x }}" cy="{{ l.y }}" r="8" fill="{{ l.c }}" opacity="0.28"/><circle cx="{{ l.x }}" cy="{{ l.y }}" r="3.2" fill="{{ l.c }}"/>{% endfor %}
+  </g>
+  {% endfor %}
+  {% if t.star_lit %}
+  <circle class="ss-glow" cx="220" cy="58" r="60" fill="url(#{{ p }}-star-glow)"/>
+  <polygon class="ss-rays" points="{{ t.rays }}" fill="#fff1b8" opacity="0.5"/>
+  {% endif %}
+  <polygon{% if t.star_lit %} class="ss-star"{% endif %} points="{{ t.star }}" fill="{{ '#ffd75e' if t.star_lit else '#8a7a4a' }}" stroke="{{ '#fff1b8' if t.star_lit else '#6b5e38' }}" stroke-width="2"/>
+  {% for b in t.presents %}
+  <g>
+    <rect x="{{ b.left }}" y="{{ b.top }}" width="{{ b.w }}" height="{{ b.h }}" rx="2" fill="{{ b.c }}"/>
+    <rect x="{{ b.left }}" y="{{ b.top }}" width="{{ b.w }}" height="{{ b.lid }}" fill="#000" opacity="0.12"/>
+    <rect x="{{ b.x - 3 }}" y="{{ b.top }}" width="6" height="{{ b.h }}" fill="{{ b.rib }}"/>
+    <rect x="{{ b.left }}" y="{{ b.band }}" width="{{ b.w }}" height="5" fill="{{ b.rib }}" opacity="0.9"/>
+    <ellipse cx="{{ b.x - 6 }}" cy="{{ b.top - 3 }}" rx="7" ry="4" fill="none" stroke="{{ b.rib }}" stroke-width="3"/>
+    <ellipse cx="{{ b.x + 6 }}" cy="{{ b.top - 3 }}" rx="7" ry="4" fill="none" stroke="{{ b.rib }}" stroke-width="3"/>
+  </g>
+  {% endfor %}
+</svg>
+{%- endmacro %}
+
+{#- One flame. The glow behind it is static: animating nine radial gradients is what the
+    device can't keep up with. -#}
+{% macro flame(x, y, delay, dur, phase, p) -%}
+<g transform="translate({{ x }},{{ y }})">
+  <g class="ss-ignite" style="animation-delay:{{ delay }}s">
+    <circle cx="0" cy="-14" r="30" fill="url(#{{ p }}-flame-glow)"/>
+    <g class="ss-flicker" style="animation-duration:{{ dur }}s;animation-delay:{{ phase }}s">
+      <path d="M0,0 C-8,-4 -9,-15 0,-30 C9,-15 8,-4 0,0 Z" fill="url(#{{ p }}-flame)"/>
+      <path d="M0,-2 C-4,-5 -4,-11 0,-18 C4,-11 4,-5 0,-2 Z" fill="#fffbe8" opacity="0.9"/>
+    </g>
+  </g>
+</g>
+{%- endmacro %}
+
+{% macro candle(x, cup_y, h, color) -%}
+<rect x="{{ x - 6 }}" y="{{ cup_y - h }}" width="12" height="{{ h }}" rx="2" fill="{{ color }}"/>
+<rect x="{{ x - 6 }}" y="{{ cup_y - h }}" width="4" height="{{ h }}" rx="2" fill="#fff" opacity="0.35"/>
+<line x1="{{ x }}" y1="{{ cup_y - h }}" x2="{{ x }}" y2="{{ cup_y - h - 5 }}" stroke="#2a2a2a" stroke-width="1.6"/>
+{%- endmacro %}
+
+{% macro cup(x, y, p) -%}
+<path d="M{{ x - 15 }},{{ y - 4 }} L{{ x + 15 }},{{ y - 4 }} L{{ x + 10 }},{{ y + 9 }} L{{ x - 10 }},{{ y + 9 }} Z" fill="url(#{{ p }}-gold)"/>
+<rect x="{{ x - 17 }}" y="{{ y - 7 }}" width="34" height="4" rx="2" fill="#f6dc8a"/>
+{%- endmacro %}
+
+{% macro menorah(m, p) -%}
+{% set cx = m.cx %}
+<svg class="ss-svg" viewBox="0 0 440 480" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+  <defs>
+    <linearGradient id="{{ p }}-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7dc86"/><stop offset="0.45" stop-color="#d4a53c"/><stop offset="1" stop-color="#8f6420"/></linearGradient>
+    <linearGradient id="{{ p }}-gold-v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2d27a"/><stop offset="1" stop-color="#9c6e24"/></linearGradient>
+    <linearGradient id="{{ p }}-flame" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff7b1c"/><stop offset="0.55" stop-color="#ffc23a"/><stop offset="1" stop-color="#fff2a8"/></linearGradient>
+    <radialGradient id="{{ p }}-flame-glow"><stop offset="0" stop-color="#ffd27a" stop-opacity="0.6"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+    <radialGradient id="{{ p }}-menorah-warmth" cx="0.5" cy="0.45" r="0.55"><stop offset="0" stop-color="#ffc56b" stop-opacity="{{ m.warmth }}"/><stop offset="1" stop-color="#ffc56b" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="0" y="0" width="440" height="480" fill="url(#{{ p }}-menorah-warmth)"/>
+  <rect x="10" y="448" width="420" height="32" fill="#1b2236"/>
+  <rect x="10" y="446" width="420" height="4" fill="#2b3554"/>
+  {% for d in m.arms %}<path d="{{ d }}" fill="none" stroke="url(#{{ p }}-gold)" stroke-width="9" stroke-linecap="round"/>{% endfor %}
+  <rect x="{{ cx - 7 }}" y="{{ m.shamash_cup_y + 6 }}" width="14" height="232" rx="4" fill="url(#{{ p }}-gold-v)"/>
+  {% for y in (300, 352, 404) %}<ellipse cx="{{ cx }}" cy="{{ y }}" rx="12" ry="6" fill="url(#{{ p }}-gold)"/>{% endfor %}
+  <path d="M{{ cx - 30 }},420 Q{{ cx }},400 {{ cx + 30 }},420 L{{ cx + 70 }},446 L{{ cx - 70 }},446 Z" fill="url(#{{ p }}-gold)"/>
+  <rect x="{{ cx - 78 }}" y="442" width="156" height="8" rx="3" fill="#c99a3a"/>
+  {% for h in m.holders %}
+  {% if h.placed %}{{ candle(h.x, m.cup_y - 4, m.candle_h, h.color) }}{% endif %}
+  {{ cup(h.x, m.cup_y, p) }}
+  {% endfor %}
+  {{ candle(cx, m.shamash_cup_y - 4, m.candle_h, "#fff6e0") }}
+  {{ cup(cx, m.shamash_cup_y, p) }}
+  {% if m.shamash_lit %}{{ flame(cx, m.shamash_cup_y - 4 - m.candle_h - 4, 0.4, 1.3, 0.51, p) }}{% endif %}
+  {% for h in m.holders if h.lit %}{{ flame(h.x, m.cup_y - 4 - m.candle_h - 4, h.delay, h.flicker, h.phase, p) }}{% endfor %}
+</svg>
+{%- endmacro %}
+
+{% macro thoughts(ss) -%}
+{% if ss.show_thought %}
+<div class="ss-thoughts" data-ss-thoughts>
+  {% for t in ss.thoughts %}<p class="ss-thought"{% if not loop.first %} hidden{% endif %}>{{ t }}</p>{% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro panel(ss, title, sub) -%}
+<div class="ss-panel">
+  <div class="ss-eyebrow">{{ ss.date_line }}</div>
+  <h1 class="ss-title">{{ title }}</h1>
+  {% if sub %}<div class="ss-sub">{{ sub }}</div>{% endif %}
+  {{ thoughts(ss) }}
+  {% if ss.note %}<div class="ss-note">{{ ss.note }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{#- The whole scene; ``where`` is "saver" (800×480) or "widget" (fills the page). Gradient ids
+    carry ``where``: the saver sits over the page, and url(#id) resolves to the first match. -#}
+{% macro scene(ss, stars, flakes, where, key="") -%}
+{% set x = ss.christmas %}{% set h = ss.hanukkah %}{% set p = 'ss-' ~ where ~ key %}
+<div class="ss ss-{{ where }} ss-view-{{ ss.view }}{% if ss.view == 'hanukkah' %} ss-warm{% endif %}{% if not ss.motion %} ss-still{% endif %}" data-ss data-ss-next="{{ ss.next_ms }}">
+  {{ sky(stars) }}
+  {% if ss.view == "christmas" %}
+  <div class="ss-full"><div class="ss-scene">{{ tree(x.tree, p) }}</div>{{ panel(ss, x.title, "") }}</div>
+  {% elif ss.view == "hanukkah" %}
+  <div class="ss-full"><div class="ss-scene">{{ menorah(h.menorah, p) }}</div>{{ panel(ss, h.title, h.sub) }}</div>
+  {% else %}
+  <div class="ss-split">
+    <div class="ss-half"><div class="ss-label">{{ x.title }}</div><div class="ss-scene">{{ tree(x.tree, p) }}</div></div>
+    <div class="ss-half"><div class="ss-label">{{ h.title }}{% if h.night %} <span>· {{ h.sub|lower }}</span>{% endif %}</div><div class="ss-scene">{{ menorah(h.menorah, p) }}</div></div>
+    {{ thoughts(ss) }}
+  </div>
+  {% endif %}
+  {% if x and x.festive and ss.view != "hanukkah" and ss.motion %}
+  <div class="ss-snow" aria-hidden="true">
+    {% for f in flakes %}<i class="ss-fall-{{ f.drift }}" style="left:{{ f.left }}px;width:{{ f.size }}px;height:{{ f.size }}px;animation-duration:{{ f.dur }}s;animation-delay:{{ f.delay }}s"></i>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{%- endmacro %}

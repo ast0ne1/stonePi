@@ -24,6 +24,9 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
   card's setting (24 hours, 3 days, 7 days or never; default 24 hours) or missing, a fresh local
   backup runs first (which also sends the network copy). `stonepi-backup --usb-full` keeps the old
   separate full run.
+- **Car Thing: Season's Greetings (F30).** A Christmas tree and a hanukkiah with a thought for the
+  day, as a screensaver takeover during the holidays and a full-page widget. `stonepi_display`
+  adds the `seasons` saver options (off by default) and the `seasons` widget.
 
 ### Changed
 - **Backups:** network sign-in in `/etc/stonepi/backup-network/` is encrypted in backups like the

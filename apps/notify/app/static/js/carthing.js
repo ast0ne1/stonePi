@@ -162,6 +162,9 @@
     root.querySelectorAll("[data-ct-saver-pane]").forEach((el) => {
       el.hidden = !el.dataset.ctSaverPane.split(" ").includes(style);
     });
+    // Season's Greetings places its time the same way, whatever the style.
+    const ss = config.idle.saver.seasons || {};
+    if (ss.on && ss.time) root.querySelector("[data-ct-saver-time]").hidden = false;
     // Screensaver clock (U13): its own face and colours only while it's set apart.
     const separate = !!config.clock.saver.separate;
     root.querySelector("[data-ct-saver-clock]").hidden = !separate;

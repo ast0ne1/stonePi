@@ -6,6 +6,7 @@
 - **Network backup failed** (`system.network_backup_failed`) is approved by default on new installs;
   **Network backup sent** is in the catalog, off until approved. Existing installs: approve them
   under Notify's alert approvals.
+- **Car Thing Idle → Season's Greetings** (F30): switch it on for the screensaver during Christmas and Hanukkah, with what to show when both are on, turn length, evening hour, thought for the day, animation, time, and how often the widget moves to its next scene (only when tapped, or every 1–3 minutes). The Screensaver time placement shows while it's on. The **Season's Greetings** full-page widget is in Add a widget (catalog from `stonepi_display`).
 
 ## 0.7.0 — 2026-11-29
 

@@ -90,6 +90,8 @@ WIDGETS: tuple[dict[str, Any], ...] = (
     {"id": "audio", "label": "Audio", "source": "", "sizes": ["full"]},
     # Live Pixel World town (F19): canvas compositor + Dashboard state over loopback.
     {"id": "pixelworld", "label": "Pixel World", "source": "", "sizes": ["full"]},
+    # Christmas tree / hanukkiah with a daily thought (F30), in Idle → Season's Greetings settings.
+    {"id": "seasons", "label": "Season's Greetings", "source": "", "sizes": ["full"]},
 )
 WIDGET_IDS = tuple(w["id"] for w in WIDGETS)
 # A web page (F14) on a page: "web:<page id>" from Notify's Web pages, always full page.
@@ -326,8 +328,24 @@ SAVER_DEFAULTS: dict[str, dict[str, Any]] = {
     "mystify": {"speed": "normal", "shapes": 2, "trail": "normal", "time": False},
     "flowerbox": {"speed": "normal", "colors": "checker", "time": False},
     "maze": {"speed": "normal", "walls": "brick", "rat": True, "time": False},
+    # Season's Greetings (F30) is not a style: with ``on`` it takes over whatever style is chosen
+    # while Christmas (1–26 December) or Hanukkah is on. The full-page widget uses the same options.
+    # widget_rotate_min: the widget moves to its next page every so often (0 = only on a tap).
+    "seasons": {"on": False, "overlap": "auto", "rotate_min": 5, "evening_hour": 17,
+                "thought": True, "motion": True, "time": True, "widget_rotate_min": 0},
 }
+SEASON_WIDGET_ROTATE = (0, 1, 2, 3)  # minutes
 WEB_SAVER_REFRESH = (1, 5)  # minutes
+# Season's Greetings when Christmas and Hanukkah overlap.
+SEASON_OVERLAPS: tuple[dict[str, str], ...] = (
+    {"id": "auto", "label": "Tree by day, menorah after sunset"},
+    {"id": "christmas", "label": "Prefer the tree"},
+    {"id": "hanukkah", "label": "Prefer the menorah"},
+    {"id": "split", "label": "Split screen"},
+    {"id": "rotate", "label": "Take turns"},
+)
+SEASON_OVERLAP_IDS = tuple(o["id"] for o in SEASON_OVERLAPS)
+SEASON_ROTATE_MIN = (1, 240)
 
 # Design-system defaults for new configs (F6); saved configs keep their own colours.
 SAND = "#C7BBA8"  # brand-sand
@@ -758,6 +776,23 @@ def _normalize_saver(raw: Any, saver: dict[str, Any]) -> None:
                     opts[key] = min(WEB_SAVER_REFRESH[1], max(WEB_SAVER_REFRESH[0], int(value)))
                 except (TypeError, ValueError):
                     opts[key] = default
+            elif key == "overlap":
+                opts[key] = _choice(value, SEASON_OVERLAP_IDS, default)
+            elif key == "rotate_min":
+                try:
+                    opts[key] = min(SEASON_ROTATE_MIN[1], max(SEASON_ROTATE_MIN[0], int(value)))
+                except (TypeError, ValueError):
+                    opts[key] = default
+            elif key == "evening_hour":
+                try:
+                    opts[key] = min(23, max(0, int(value)))
+                except (TypeError, ValueError):
+                    opts[key] = default
+            elif key == "widget_rotate_min":
+                try:
+                    opts[key] = int(value) if int(value) in SEASON_WIDGET_ROTATE else default
+                except (TypeError, ValueError):
+                    opts[key] = default
 
 
 def clean_config_id(value: Any) -> str:
@@ -775,7 +810,7 @@ def _normalize_widget(item: Any) -> dict[str, str] | None:
         return {"id": wid, "size": "full"}
     if wid not in WIDGET_IDS:
         return None
-    if wid in ("audio", "pixelworld"):
+    if wid in ("audio", "pixelworld", "seasons"):
         return {"id": wid, "size": "full"}
     return {"id": wid, "size": size if size in WIDGET_SIZE_IDS else "small"}
 
@@ -1423,6 +1458,8 @@ def editor_catalog() -> dict[str, Any]:
         "clock_taps": [dict(t) for t in CLOCK_TAPS],
         "saver_styles": [dict(s) for s in SAVER_STYLES],
         "saver_groups": [dict(g) for g in SAVER_GROUPS],
+        "season_overlaps": [dict(o) for o in SEASON_OVERLAPS],
+        "season_widget_rotate": list(SEASON_WIDGET_ROTATE),
         "time_positions": [dict(p) for p in TIME_POSITIONS],
         "time_sizes": [dict(s) for s in TIME_SIZES],
         "header_modes": [dict(m) for m in HEADER_MODES],

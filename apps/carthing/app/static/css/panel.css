@@ -815,6 +815,126 @@ button:focus { outline: none; }
 .home-full .w-pixelworld, .w-pixelworld-full { min-height: 0; height: 100%; }
 .w-pixelworld canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 
+/* Season's Greetings (F30): server-drawn SVG scenes. An exception to the no-animation rule,
+   kept to opacity, transform and the garland dash offset: a drifting, twinkling sky with shooting
+   stars, chasing tree lights, flame flicker and snow. The flame glows stay still, and ss-still
+   (Idle → "Animate flames and snow" off) stops everything. */
+.saver-seasons { display: block; }
+.saver-seasons .sv-t { z-index: 3; }
+.ss {
+  position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden;
+  color: #e4e8f2; font-family: var(--font-display);
+  background: radial-gradient(ellipse at 30% 110%, #1d2c4d 0%, #0d1528 45%, #060914 100%);
+}
+.ss-warm { background: radial-gradient(ellipse at 28% 70%, #2a2436 0%, #121628 50%, #070914 100%); }
+.ss-sky { position: absolute; left: -4%; top: 0; width: 108%; height: 100%; }
+.ss-svg { display: block; width: 100%; height: 100%; }
+.ss-full { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; }
+.ss-full .ss-scene { flex: 0 0 55%; height: 100%; }
+.ss-panel {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center;
+  padding: 24px 28px 32px 4px;
+}
+.ss-eyebrow { font-size: 18px; letter-spacing: 0.14em; text-transform: uppercase; color: #9fb0d0; }
+.ss-title { margin: 10px 0 0; font-size: 44px; font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; color: #fbf6ea; }
+.ss-sub { margin-top: 8px; font-size: 24px; color: #f0c86a; }
+.ss-thought { margin: 18px 0 0; font-family: var(--font-sans); font-size: 24px; line-height: 1.32; color: #e4e8f2; }
+.ss-note {
+  align-self: flex-start; margin-top: 18px; padding: 7px 14px; border-radius: 999px; font-family: var(--font-sans);
+  font-size: 18px; color: #f4dfa6; background: rgba(240, 200, 106, 0.12); border: 1px solid rgba(240, 200, 106, 0.3);
+}
+.ss-split { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-content: stretch; }
+.ss-half { position: relative; width: 50%; height: 79%; padding-top: 30px; box-sizing: border-box; }
+.ss-half .ss-scene { height: 100%; }
+.ss-label { position: absolute; top: 14px; left: 0; right: 0; text-align: center; font-size: 17px; color: #fbf6ea; }
+.ss-label span { color: #f0c86a; }
+.ss-split .ss-thoughts { width: 100%; padding: 4px 60px 0; box-sizing: border-box; text-align: center; }
+.ss-split .ss-thought { margin: 0; font-size: 18px; line-height: 1.35; }
+.ss-widget .ss-panel { padding: 16px 24px 20px 4px; }
+.ss-widget .ss-eyebrow { font-size: 16px; }
+.ss-widget .ss-title { font-size: 38px; }
+.ss-widget .ss-sub { font-size: 22px; }
+.ss-widget .ss-thought { margin-top: 14px; font-size: 22px; }
+.ss-widget .ss-note { margin-top: 14px; font-size: 16px; }
+.ss-off { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ss-off-title { margin: 0; font-size: 30px; font-weight: 600; color: #fbf6ea; }
+.ss-off-sub { margin: 12px 0 0; font-family: var(--font-sans); font-size: 18px; color: #9fb0d0; }
+.lay-seasons { flex: 1; min-height: 0; position: relative; }
+.lay-seasons .col { display: block; height: 100%; }
+.w-seasons { position: relative; width: 100%; height: 100%; min-height: 412px; overflow: hidden; border: 0 !important; }
+.home-full .w-seasons, .w-seasons-full { min-height: 0; height: 100%; }
+.ss-page { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.ss-dots { position: absolute; left: 55%; right: 0; bottom: 12px; z-index: 2; text-align: center; line-height: 0; pointer-events: none; }
+.ss-dots i { display: inline-block; width: 10px; height: 10px; margin: 0 6px; border-radius: 50%; background: rgba(228, 232, 242, 0.3); }
+.ss-dots i.on { background: #fbf6ea; }
+.ss-page[data-ss-page="split"]:not([hidden]) ~ .ss-dots { left: 0; bottom: 8px; }
+.ss-widget.ss-view-split .ss-half { height: 76%; }
+.ss-widget.ss-view-split .ss-thought { margin: 0; font-size: 18px; }
+
+.ss-sky { animation: ss-drift 90s ease-in-out infinite alternate; }
+@keyframes ss-drift { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
+.ss-twinkle { animation: ss-twinkle 2.6s ease-in-out infinite alternate; }
+.ss-twinkle-1 { animation-duration: 3.4s; animation-delay: -1.2s; }
+.ss-twinkle-2 { animation-duration: 2.1s; animation-delay: -0.6s; }
+.ss-twinkle-3 { animation-duration: 4.2s; animation-delay: -2.7s; }
+.ss-twinkle-4 { animation-duration: 1.7s; animation-delay: -0.3s; }
+.ss-twinkle-5 { animation-duration: 3s; animation-delay: -1.9s; }
+@keyframes ss-twinkle { from { opacity: 1; } to { opacity: 0.12; } }
+.ss-sparkle { transform-box: fill-box; transform-origin: 50% 50%; animation: ss-sparkle 4s ease-in-out infinite alternate; }
+@keyframes ss-sparkle { from { transform: scale(0.35) rotate(0deg); opacity: 0.25; } to { transform: scale(1.1) rotate(45deg); opacity: 1; } }
+.ss-shoot {
+  position: absolute; width: 120px; height: 2px; border-radius: 1px; opacity: 0; pointer-events: none;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+}
+.ss-shoot-0 { left: 8%; top: 9%; animation: ss-shoot 13s linear infinite 3s; }
+.ss-shoot-1 { left: 46%; top: 4%; animation: ss-shoot 19s linear infinite 11s; }
+@keyframes ss-shoot {
+  0% { opacity: 0; transform: rotate(16deg) translateX(0); }
+  1% { opacity: 1; }
+  6% { opacity: 0; transform: rotate(16deg) translateX(340px); }
+  100% { opacity: 0; transform: rotate(16deg) translateX(340px); }
+}
+.ss-glow { animation: ss-glow 3s ease-in-out infinite alternate; }
+@keyframes ss-glow { from { opacity: 0.6; } to { opacity: 1; } }
+.ss-chase { animation: ss-chase 2.4s linear infinite; }
+.ss-chase-1 { animation-delay: -0.6s; }
+.ss-chase-2 { animation-delay: -1.2s; }
+.ss-chase-3 { animation-delay: -1.8s; }
+@keyframes ss-chase { 0%, 30% { opacity: 1; } 45%, 85% { opacity: 0.2; } 100% { opacity: 1; } }
+.ss-shine { animation: ss-shine 3.2s ease-in-out infinite alternate; }
+.ss-shine-1 { animation-delay: -1.1s; }
+.ss-shine-2 { animation-delay: -2.2s; }
+@keyframes ss-shine { from { opacity: 0.15; } to { opacity: 0.9; } }
+.ss-beads { animation: ss-beads 1.6s linear infinite; }
+@keyframes ss-beads { to { stroke-dashoffset: -8.1; } }
+.ss-breathe { animation: ss-breathe 5s ease-in-out infinite alternate; }
+@keyframes ss-breathe { from { opacity: 0.7; } to { opacity: 1; } }
+.ss-star { transform-box: fill-box; transform-origin: 50% 55%; animation: ss-star 2.6s ease-in-out infinite alternate; }
+@keyframes ss-star { from { transform: scale(1); } to { transform: scale(1.1); } }
+.ss-rays { transform-box: fill-box; transform-origin: 50% 50%; animation: ss-rays 24s linear infinite; }
+@keyframes ss-rays { to { transform: rotate(360deg); } }
+.ss-ignite { transform-box: fill-box; transform-origin: 50% 100%; animation: ss-ignite 1.1s ease-out both; }
+@keyframes ss-ignite { from { transform: scale(0.1); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } }
+.ss-flicker { transform-box: fill-box; transform-origin: 50% 100%; animation: ss-flicker 1.3s ease-in-out infinite alternate; }
+@keyframes ss-flicker {
+  0% { transform: scale(1, 1) skewX(0deg); }
+  35% { transform: scale(0.94, 1.08) skewX(2deg); }
+  70% { transform: scale(1.04, 0.95) skewX(-2deg); }
+  100% { transform: scale(0.97, 1.04) skewX(1deg); }
+}
+.ss-snow { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+.ss-snow i { position: absolute; top: -10px; border-radius: 50%; background: #fff; opacity: 0.85; animation-timing-function: linear; animation-iteration-count: infinite; }
+.ss-fall-a { animation-name: ss-fall-a; }
+.ss-fall-b { animation-name: ss-fall-b; }
+.ss-fall-c { animation-name: ss-fall-c; }
+@keyframes ss-fall-a { to { transform: translate(-24px, 500px); } }
+@keyframes ss-fall-b { to { transform: translate(8px, 500px); } }
+@keyframes ss-fall-c { to { transform: translate(26px, 500px); } }
+.ss-still .ss-sky, .ss-still .ss-twinkle, .ss-still .ss-sparkle, .ss-still .ss-glow, .ss-still .ss-ignite,
+.ss-still .ss-flicker, .ss-still .ss-chase, .ss-still .ss-shine, .ss-still .ss-beads, .ss-still .ss-breathe,
+.ss-still .ss-star, .ss-still .ss-rays { animation: none; }
+.ss-still .ss-shoot { display: none; }
+
 /* Matrix: the rain is a canvas; its time (.sv-t) sits on a dark backing so it reads over it. */
 .saver-matrix { background: #000; }
 .saver-matrix canvas { position: absolute; left: 0; top: 0; width: 800px; height: 480px; }

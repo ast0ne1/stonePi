@@ -269,8 +269,10 @@
       if (html === null) { toast("Couldn’t load that."); return; }
       if (push && current !== url) stack.push({ url: current, focus: focusIndex });
       var stripWasHidden = quiet && url === current && !!view.querySelector("[data-strip-auto].is-hidden");
+      var arrived = url !== current;
       current = url;
       view.innerHTML = html;
+      ssMount(arrived);
       pinDigits = "";
       if (playerChrome()) {
         if (keepChrome) setFocus(keepFocus);
@@ -396,6 +398,75 @@
     if (act === "restart") return load("v/restart?unit=" + encodeURIComponent(el.getAttribute("data-unit")), true);
     if (act === "restart-now") return postRestart(el.getAttribute("data-unit"), "");
     if (act === "back") return goBack();
+    if (el.hasAttribute("data-ss-pages")) return ssPage(el, 1);
+  }
+
+  // ── Season's Greetings (F30): the Pi picks the scene; here the thoughts turn and, at
+  // data-ss-next / data-season-next (UTC ms: midnight, sunset, a turn), the scene is fetched again.
+  var SS_THOUGHT_MS = 180000;
+  var ssThoughtAt = Date.now();
+  function ssStep(root) {
+    var ps = root.querySelectorAll("[data-ss-thoughts] p");
+    if (ps.length < 2) return;
+    var at = 0;
+    for (var i = 0; i < ps.length; i++) if (!ps[i].hidden) at = i;
+    ps[at].hidden = true;
+    ps[(at + 1) % ps.length].hidden = false;
+  }
+  // The widget's pages (tree, hanukkiah, split): a tap or the rotation moves on, and the page
+  // picked stays through background reloads. A tap restarts the rotation's wait.
+  var ssPageView = "";
+  var ssPageAt = Date.now();
+  function ssShow(root, to) {
+    var pages = root.querySelectorAll("[data-ss-page]"), dots = root.querySelectorAll(".ss-dots i");
+    for (var i = 0; i < pages.length; i++) pages[i].hidden = i !== to;
+    for (var j = 0; j < dots.length; j++) dots[j].classList.toggle("on", j === to);
+  }
+  function ssPage(root, step) {
+    var pages = root.querySelectorAll("[data-ss-page]");
+    if (pages.length < 2) return;
+    var at = 0;
+    for (var i = 0; i < pages.length; i++) if (!pages[i].hidden) at = i;
+    var to = (at + step + pages.length) % pages.length;
+    ssShow(root, to);
+    ssPageView = pages[to].getAttribute("data-ss-page");
+    ssPageAt = Date.now();
+  }
+  function ssMount(arrived) {
+    var root = view.querySelector("[data-ss-pages]");
+    if (!root) return;
+    if (arrived) ssPageAt = Date.now();
+    if (!ssPageView) return;
+    var pages = root.querySelectorAll("[data-ss-page]");
+    for (var i = 0; i < pages.length; i++) if (pages[i].getAttribute("data-ss-page") === ssPageView) ssShow(root, i);
+  }
+  function seasonTick() {
+    var now = Date.now() + clockOffset;
+    if (mode === "saver") {
+      var mark = saver.querySelector("[data-season-next]");
+      if (mark && now >= Number(mark.getAttribute("data-season-next"))) {
+        mark.removeAttribute("data-season-next");
+        refreshSaver(true);
+        return;
+      }
+      if (Date.now() - ssThoughtAt >= SS_THOUGHT_MS) { ssThoughtAt = Date.now(); ssStep(saver); }
+      return;
+    }
+    var due = view.querySelector("[data-ss-next]");
+    if (due && !loading && screenKind() === "home" && now >= Number(due.getAttribute("data-ss-next"))) {
+      due.removeAttribute("data-ss-next");
+      load(current, false, focusIndex, true);
+      return;
+    }
+    var wrap = view.querySelector("[data-ss-pages]");
+    if (!wrap) return;
+    var every = Number(wrap.getAttribute("data-ss-rotate"));
+    if (every && Date.now() - ssPageAt >= every) ssPage(wrap, 1);
+    if (Date.now() - ssThoughtAt >= SS_THOUGHT_MS) {
+      ssThoughtAt = Date.now();
+      var shown = wrap.querySelector("[data-ss-page]:not([hidden])");
+      if (shown) ssStep(shown);
+    }
   }
 
   // ── PIN + restart ──────────────────────────────────────────────────────
@@ -1924,6 +1995,7 @@
   };
   function startAnim() {
     stopAnim();
+    ssThoughtAt = Date.now();
     var el = saver.querySelector("[data-saver]");
     var make = el && SAVERS[el.getAttribute("data-saver")];
     if (!make) return;
@@ -2005,8 +2077,13 @@
     return shown && shown.then ? shown.then(function () { applyLevel(true); }) : applyLevel(true);
   }
   function refreshSaver(force) {
+    // Season's Greetings: the scene is fetched again only at its own time (forced) or when the
+    // music artwork takes its place, so feed changes don't restart the candles.
+    var takeover = !!saver.querySelector("[data-season-next]");
+    var scene = !!saver.querySelector("[data-ss]");
+    if (scene && !force && !cfg.music.saver_artwork) return;
     // The animations show no feed data, but the music artwork can take their place.
-    if (cfg.idle.saver.style !== "clock" && !cfg.music.saver_artwork) return;
+    if (cfg.idle.saver.style !== "clock" && !cfg.music.saver_artwork && !takeover) return;
     // Radio artwork/skins update from the radio poll. Replacing the whole HTML every
     // tick/title change is the periodic flash while Radio plays. Spotify skins still
     // refresh on track change (rarer than Radio's 3 s metadata poll).
@@ -2014,7 +2091,8 @@
     fetch("v/saver", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.text() : null; }).then(function (html) {
       if (html === null || mode !== "saver") return;
       var wasMusic = !!saver.querySelector("[data-saver-music]");
-      if (!wasMusic && cfg.idle.saver.style !== "clock" && html.indexOf("data-saver-music") < 0) return; // animation stays
+      if (scene && !force && html.indexOf("data-saver-music") < 0) return; // the scene stays
+      if (!wasMusic && !force && cfg.idle.saver.style !== "clock" && html.indexOf("data-saver-music") < 0) return; // animation stays
       saver.innerHTML = html;
       paintTime(true);
       paintBars();
@@ -2361,6 +2439,7 @@
     paintTime(false);
     paintBars();
     refreshWeb();
+    seasonTick();
     var idle = (Date.now() - lastInput) / 1000;
     var saverAfter = cfg.idle.screensaver_after_s;
     // 0 = no screensaver by day; quiet hours still bring it after a minute untouched.

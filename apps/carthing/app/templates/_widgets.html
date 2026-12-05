@@ -6,6 +6,7 @@
 {#- The app's fixed icon (design system); System shows the StonePi mark. -#}
 {% set APP_ICON_IDS = ("newscast", "eventtrakr", "pricescout", "sportguide", "library", "pinboard", "pricewatch", "fileserve", "studio", "radio") %}
 {% import "_radio.html" as radio_ui %}
+{% import "_seasons.html" as ssn %}
 {% macro app_icon(w) -%}
 {%- if w.id in APP_ICON_IDS -%}<img class="w-icon" src="static/brand/icons/apps/{{ w.id }}.svg" width="32" height="32" alt="">
 {%- elif w.id == "system" -%}<img class="w-icon" src="static/brand/icons/system/dashboard.svg" width="32" height="32" alt="">{%- endif -%}
@@ -274,6 +275,24 @@
 </div>
 {%- endmacro %}
 
+{#- Full-page Season's Greetings (F30): tree, hanukkiah and split as pages; a tap (or every
+    rotate_ms) shows the next. It opens on the screensaver's scene. Out of season, when it's back. -#}
+{% macro seasons_widget(w) -%}
+<div class="w-seasons{% if w.edge %} w-seasons-full{% endif %}"{% if w.ss.active %} data-focus data-ss-pages data-ss-rotate="{{ w.rotate_ms }}"{% endif %}>
+  {% if w.ss.active %}
+  {% for pg in w.ss.pages %}
+  <div class="ss-page" data-ss-page="{{ pg.view }}"{% if loop.index0 != w.page %} hidden{% endif %}>{{ ssn.scene(pg, w.stars, w.flakes, "widget", loop.index) }}</div>
+  {% endfor %}
+  <div class="ss-dots" aria-hidden="true">{% for pg in w.ss.pages %}<i{% if loop.index0 == w.page %} class="on"{% endif %}></i>{% endfor %}</div>
+  {% else %}
+  <div class="ss ss-widget ss-off" data-ss data-ss-next="{{ w.ss.next_ms }}">
+    <p class="ss-off-title">Season’s Greetings</p>
+    <p class="ss-off-sub">Back on {{ w.ss.back_on }}, for Christmas and Hanukkah.</p>
+  </div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
 {#- Full page, each player in the other's look (Look → Music / Radio → "plays in"):
     Spotify in the Radio player's theme (its buttons drive Spotify), Radio in Now Playing. -#}
 {% macro music_skin_widget(w) -%}
@@ -315,6 +334,7 @@
 {% elif w.kind == "radio" %}{{ radio_widget(w) }}
 {% elif w.kind == "audio" %}{{ audio_widget(w) }}
 {% elif w.kind == "pixelworld" %}{{ pixelworld_widget(w) }}
+{% elif w.kind == "seasons" %}{{ seasons_widget(w) }}
 {% elif w.kind == "music_skin" %}{{ music_skin_widget(w) }}
 {% elif w.kind == "radio_np" %}{{ radio_np_widget(w) }}
 {% elif w.kind == "time" %}{{ time_widget(w, config) }}

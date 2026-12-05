@@ -1,5 +1,10 @@
 # Changelog — Car Thing panel
 
+## Unreleased
+
+### Added
+- **Season's Greetings** (F30), ported from the bridgething app: a Christmas tree that fills up from 1 to 26 December (more lights, baubles, garlands and presents each day, the star lit on the 24th, snow on the 25th and 26th) and a hanukkiah lit night by night, with a thought for the day. **Screensaver takeover** (Idle → Season's Greetings, off by default): while Christmas or Hanukkah is on it replaces the chosen style; the rest of the year (and 27–31 December) the style shows as usual. Candles light at sunset at the weather location (else at the evening hour). When both holidays are on: tree by day and menorah after sunset, either one, split screen, or take turns. The Pi picks the scene (`app/seasons.py`; Hanukkah dates 2024–2040); the panel fetches it again at midnight, sunset, sunrise or the next turn, turns the thought every 3 minutes, and leaves it alone on feed changes. Spotify/Radio artwork still comes first. Full-page widget **Season's Greetings**: three scenes (tree, hanukkiah, both side by side) with dots; it opens on the screensaver's scene, a tap shows the next, and Idle → Season's Greetings → "Widget: move to the next scene" turns them every 1–3 minutes (a tap restarts the wait). A holiday that isn't on shows as it looks before or after (an unlit hanukkiah with when it begins; the dressed tree after the 26th). The thoughts turn by themselves; out of season it says when it's back. Server-drawn SVG with CSS animation kept to opacity, transform and the garland dash offset: a slowly drifting sky with twinkling stars, sparkles and the odd shooting star; chasing tree lights, shimmering baubles, running garland beads and a pulsing star with turning rays (static flame glows; **Animate flames and snow** turns it all off). The screensaver and the widget use their own gradient ids, so the tree keeps its fill when the saver covers a page with the widget. Dev: `CARTHING_SEASONS_AT=2026-12-24T18:00` fakes the date.
+
 ## 0.7.0 — 2026-11-29
 
 ### Added
