@@ -97,12 +97,16 @@ def test_editor_page_and_displays_card():
     for bind in ("clock.saver.separate", "clock.saver.face", "clock.tap", "idle.saver.pipes.joints", "idle.saver.pipes.speed"):
         assert f'data-bind="{bind}"' in page.text
     assert '"id": "weather", "label": "Weather"' in page.text or '"id":"weather","label":"Weather"' in page.text
+    live = page.text.split('data-bind="idle.show.live_line"', 1)[1].split("</select>", 1)[0]
+    assert "pocket_tank" not in live
+    assert 'data-ct-saver-pane="pocket_tank"' in page.text
 
 
 def test_preview_commands_must_be_json():
     """The preview proxy's commands: a cross-site form (text/plain, no preflight) is refused."""
     client = admin_client()
-    for path in ("/carthing/panel/restart", "/carthing/panel/radio/cmd", "/carthing/panel/music/cmd"):
+    for path in ("/carthing/panel/restart", "/carthing/panel/radio/cmd", "/carthing/panel/music/cmd",
+                 "/carthing/panel/tank/touch", "/carthing/panel/tank/sleep"):
         assert client.post(path, content=b'{"cmd": "stop"}', headers={"Content-Type": "text/plain"}).status_code == 415
         assert client.post(path, data={"cmd": "stop"}).status_code == 415
     assert client.post("/carthing/panel/other", json={}).status_code == 405
@@ -329,3 +333,9 @@ def test_remote_keys_survive_a_save():
 def test_editor_has_the_remote_tab():
     html = admin_client().get("/displays/carthing").text
     assert 'data-ct-tab="remote"' in html and "data-ct-remote-learn" in html
+
+
+def test_idle_sections_have_a_switch_for_their_settings():
+    page = admin_client().get("/displays/carthing").text
+    for name in ("quiet", "turning", "seasons", "clock"):
+        assert page.count(f'data-ct-opt="{name}"') == 1 and page.count(f'id="ct-opt-{name}"') == 1

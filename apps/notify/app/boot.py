@@ -30,6 +30,15 @@ def _vault_ntfy_token() -> str:
         return ""
 
 
+def _vault_ntfy_password() -> str:
+    try:
+        from stonepi_vault import get_secret
+
+        return get_secret("STONEPI_NTFY_PASSWORD", env_name="STONEPI_NTFY_PASSWORD", default="") or ""
+    except Exception:
+        return ""
+
+
 def _apply_migration_marker(data_dir: Path) -> None:
     """Oldest installs: TRMNL settings from Dashboard display.json → Destinations.
 
@@ -186,6 +195,7 @@ def configure_all() -> None:
     stonepi_notify.configure(
         data_dir=data_dir,
         vault_token_fn=_vault_ntfy_token,
+        vault_password_fn=_vault_ntfy_password,
         webhook_url_fn=_vault_webhook,
         push_trmnl_fn=push_due_displays,
         people_fn=load_people,

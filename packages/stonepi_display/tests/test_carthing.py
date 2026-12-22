@@ -35,7 +35,7 @@ def test_normalize_drops_unknown_and_disallowed():
     # home + back are always allowed; page actions, Sleep, Open Weather, Music and Radio didn't exist yet, so they're allowed too
     assert set(cfg["allowed_actions"]) == {
         "home", "back", "select", "open:newscast", "sleep", "open:weather", "open:music", "open:radio",
-        "open:audio",
+        "open:audio", "open:pocket_tank",
         *carthing.PAGE_ACTION_IDS, *carthing.MUSIC_ACTION_IDS, *carthing.RADIO_ACTION_IDS,
     }
     assert cfg["controls"]["preset1"] == "open:newscast"
@@ -184,7 +184,7 @@ def test_schema_2_allow_list_is_respected():
     # newer than this list
     assert set(cfg["allowed_actions"]) == {
         "home", "back", "select", "sleep", "open:weather", "open:music", "open:radio",
-        "open:audio",
+        "open:audio", "open:pocket_tank",
         *carthing.MUSIC_ACTION_IDS, *carthing.RADIO_ACTION_IDS,
     }
     cfg = carthing.normalize_config(
@@ -304,6 +304,7 @@ def test_screensaver_style_defaults_and_old_configs():
         "pipes": {"speed": "normal", "joints": "mixed", "time": False},
         "web": {"page_id": "", "refresh_min": 2, "time": False},
         "pixelworld": {"time": False, "title": False},
+        "pocket_tank": {"time": False},
         "starfield": {"speed": "normal", "density": "normal", "color": False, "time": False},
         "mystify": {"speed": "normal", "shapes": 2, "trail": "normal", "time": False},
         "flowerbox": {"speed": "normal", "colors": "checker", "time": False},
@@ -423,6 +424,23 @@ def test_audio_launcher_is_full_page_only():
     # Audio always takes the page; clock is unplaced once the page is full.
     assert cfg["pages"][0]["widgets"] == [{"id": "audio", "size": "full"}]
     assert carthing.page_layout(cfg["pages"][0]["widgets"])["kind"] == "full"
+
+
+def test_pocket_tank_is_full_page_only():
+    assert "pocket_tank" in carthing.WIDGET_IDS
+    assert "pocket_tank" in carthing.SAVER_STYLE_IDS
+    assert "pocket_tank" in carthing.MINI_APP_IDS
+    entry = next(w for w in carthing.WIDGETS if w["id"] == "pocket_tank")
+    assert entry.get("sizes") == ["full"]
+    cfg = carthing.normalize_config({"pages": [{"widgets": [{"id": "pocket_tank", "size": "small"}]}]})
+    assert cfg["pages"][0]["widgets"] == [{"id": "pocket_tank", "size": "full"}]
+    saver = next(s for s in carthing.SAVER_STYLES if s["id"] == "pocket_tank")
+    assert saver["group"] == "info"
+    assert carthing.SAVER_DEFAULTS["pocket_tank"]["time"] is False
+    timed = carthing.normalize_config({"idle": {"saver": {"style": "pocket_tank", "pocket_tank": {"time": True}}}})
+    assert timed["idle"]["saver"]["pocket_tank"]["time"] is True
+    assert "open:pocket_tank" in carthing.ACTION_IDS
+    assert "pocket_tank" not in carthing.LIVE_LINES
 
 
 def test_pixelworld_is_full_page_only():

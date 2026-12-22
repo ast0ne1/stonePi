@@ -1289,6 +1289,13 @@ label.check.builder-eink input[type="checkbox"] { margin-top: 0; }
 .choice strong { display: block; }
 .choice-fields { margin-top: 10px; }
 .choice:not(:has(input[type="radio"]:checked)) .choice-fields { display: none; }
+.choice-list:not(:has(input[value="own"]:checked)) + .own-server-fields { display: none; }
+.own-server-fields { padding: 4px 2px 0; }
+.signin-label { font-weight: 600; }
+.signin-methods { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.signin:has(input[name="auth"][value="password"]:checked) .signin-token,
+.signin:has(input[name="auth"][value="token"]:checked) .signin-password { display: none; }
+.signin .hint code { overflow-wrap: anywhere; }
 .tag-rec { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700;
   color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line)); vertical-align: 1px; }
 .summary-line { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 0.9rem; }
@@ -1603,6 +1610,20 @@ details.alerts-section[open] > summary .section-heading::after { transform: rota
 .ct-actions legend { grid-column: 1 / -1; }
 .ct-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .ct-grid label, .ct-pane > label { display: grid; gap: 4px; }
+/* Idle: sections, some with a small switch beside the title that shows their settings. */
+[data-ct-pane="idle"] > fieldset { border-top: 1px solid var(--line); padding: 14px 0 6px; }
+[data-ct-pane="idle"] > fieldset:first-child { border-top: 0; padding-top: 0; }
+[data-ct-pane="idle"] > fieldset > legend { float: left; width: 100%; margin: 0; font-size: 1.02rem; font-weight: 600; }
+[data-ct-pane="idle"] > fieldset > legend + * { clear: both; }
+[data-ct-pane="idle"] .hint { margin: 0; }
+.ct-opt > legend + .hint { margin-top: -8px; }
+.ct-checks { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.ct-duration { display: grid; gap: 8px; align-content: start; }
+.ct-opt-head { display: inline-flex; align-items: center; gap: 10px; min-height: 28px; font: inherit; cursor: pointer; }
+.ct-opt-head .switch { width: 36px; height: 20px; }
+.ct-opt-head .switch span::after { top: 2px; left: 2px; width: 16px; height: 16px; }
+.ct-opt-head .switch input:checked + span::after { transform: translateX(16px); }
+.ct-grid input[type="time"] { width: 100%; min-height: var(--tap); padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); }
 .ct-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ct-swatch {
   width: 36px; height: 36px; border-radius: 10px; border: 2px solid var(--line); cursor: pointer; padding: 0;

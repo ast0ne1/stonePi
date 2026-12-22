@@ -1,7 +1,18 @@
 {% extends "base.html" %}
 {% from "_icons.html" import svg %}
 {% block title %}Notifications · StonePi{% endblock %}
+{% macro topic_field(t) -%}
+<label class="alerts-topic">Your topic
+  <span class="alerts-topic-field">
+    <span class="alerts-topic-prefix" aria-hidden="true">{{ t.prefix }}</span>
+    <input type="text" name="topic" value="{{ t.suggested_suffix }}" required maxlength="{{ t.max_suffix }}" pattern="[A-Za-z0-9_\-]+"
+      autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Topic name after {{ t.prefix }}" />
+  </span>
+  <span class="hint">Letters, numbers, - and _. StonePi sends a message to it to check before saving.</span>
+</label>
+{%- endmacro %}
 {% block content %}
+{% set t = alerts.topics or {} %}
 <a class="settings-back" href="/" data-history-back>&larr; Back</a>
 <section class="hero">
   <h1>Notifications</h1>
@@ -33,6 +44,28 @@
   {% endif %}
 </div>
 
+{% elif not alerts_enabled and t.named %}
+<div class="card stack alerts-card">
+  <h2 class="section-heading">{{ svg('bell') }} {{ 'Choose your topic' if t.moved else 'Turn on personal alerts' }}</h2>
+  {% if t.moved %}
+  <p class="muted">Phone alerts moved to the household's own ntfy server, <strong>{{ t.host }}</strong>. Pick your topic there to keep getting alerts.</p>
+  {% else %}
+  <p class="muted">Alerts come through the household's own ntfy server, <strong>{{ t.host }}</strong>, on a topic you name. You choose which alerts you get.</p>
+  {% endif %}
+  <ol class="alerts-steps">
+    <li>Install the <strong>ntfy</strong> app on your phone (Android or iPhone).</li>
+    <li>In the app, add the server <code>{{ t.server }}</code> and sign in with your ntfy account.</li>
+    <li>Pick your topic below, then subscribe to it in the app.</li>
+  </ol>
+  <form method="post" action="/me/notifications" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    {{ topic_field(t) }}
+    <div class="row-actions">
+      <button class="btn btn-primary btn-with-icon" type="submit" name="action" value="on">{{ svg('bell') }} Turn on personal alerts</button>
+    </div>
+  </form>
+</div>
+
 {% elif not alerts_enabled %}
 <div class="card stack alerts-card">
   <h2 class="section-heading">{{ svg('bell') }} Turn on personal alerts</h2>
@@ -46,7 +79,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
     <button class="btn btn-primary btn-with-icon" type="submit" name="action" value="on">{{ svg('bell') }} Turn on personal alerts</button>
   </form>
-  {% if subscription.topic %}
+  {% if subscription.topic and subscription.ready != false %}
   <p class="hint">Your phone keeps its old subscription, so alerts resume where they left off.</p>
   {% endif %}
 </div>
@@ -55,7 +88,11 @@
 <div class="alerts-grid">
   <div class="card stack alerts-card">
     <h2 class="section-heading">{{ svg('bell') }} Your phone</h2>
+    {% if t.named %}
+    <p class="muted">Your topic is <code>{{ subscription.topic }}</code> on <strong>{{ t.host }}</strong>. In the ntfy app, sign in to that server and subscribe to it, or scan the code.</p>
+    {% else %}
     <p class="muted">Scan with your phone camera or the ntfy app to subscribe.</p>
+    {% endif %}
     {% if qr_svg %}
     <div class="alerts-qr" aria-hidden="true">{{ qr_svg|safe }}</div>
     {% endif %}
@@ -63,7 +100,11 @@
       <a class="btn btn-ghost btn-with-icon" href="{{ subscribe.app_url }}">{{ svg('open') }} Open in ntfy app</a>
     </div>
     <p class="hint alerts-link">Or add this link in ntfy:<br /><code>{{ subscribe.web_url }}</code></p>
+    {% if t.named %}
+    <p class="hint">Only ntfy accounts your server allows can read this topic.</p>
+    {% else %}
     <p class="hint">Keep this private: anyone with the link can read your alerts.</p>
+    {% endif %}
     <form method="post" action="/me/notifications" class="row-actions">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
       <button class="btn btn-primary btn-with-icon" type="submit" name="action" value="test">{{ svg('check') }} Send test</button>
@@ -128,14 +169,27 @@
       </div>
     </form>
 
+    {% if t.named %}
+    <form method="post" action="/me/notifications" class="card stack alerts-card" data-confirm="Change your topic?" data-confirm-detail="Your phone stops getting alerts until you subscribe to the new topic in the ntfy app." data-confirm-ok="Change topic">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <h2 class="section-heading">{{ svg('refresh') }} Change topic</h2>
+      {{ topic_field(t) }}
+      <div class="row-actions">
+        <button class="btn btn-ghost btn-with-icon" type="submit" name="action" value="topic">{{ svg('check') }} Change topic</button>
+      </div>
+    </form>
+    {% endif %}
+
     <div class="card stack alerts-card">
       <h2 class="section-heading">{{ svg('manage') }} Manage</h2>
       <div class="row-actions">
+        {% if not t.named %}
         <form method="post" action="/me/notifications" data-confirm="Make a new topic?" data-confirm-detail="Your phone stops getting alerts until you scan the new code. Use this if your link was shared by mistake." data-confirm-ok="New topic">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
           <input type="hidden" name="action" value="rotate" />
           <button class="btn btn-ghost btn-with-icon" type="submit">{{ svg('refresh') }} New topic</button>
         </form>
+        {% endif %}
         <form method="post" action="/me/notifications" data-confirm="Turn off personal alerts?" data-confirm-detail="You stop getting alerts. Your choices are kept for when you turn them back on." data-confirm-ok="Turn off">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
           <input type="hidden" name="action" value="off" />

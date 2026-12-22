@@ -280,6 +280,27 @@ def test_preset_plays_context_on_its_speaker(api):
     assert err.value.code == "no_preset"
 
 
+def test_play_context_starts_a_playlist(api):
+    player, fake, _, _ = api
+    player.play_context("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", carthing.default_music())
+    call = fake.sent("PUT", "/me/player/play")[-1]
+    # Something is already playing: stay on that speaker.
+    assert call[2] == {} and call[3] == {"context_uri": "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"}
+    fake.player = None
+    cfg = carthing.default_music()
+    cfg["default_device"] = {"id": "dev-living", "name": "Living room"}
+    player.play_context("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", cfg)
+    call = fake.sent("PUT", "/me/player/play")[-1]
+    assert call[2] == {"device_id": "dev-living"}
+    player.play_context("spotify:album:4aawyAB9vmqN3uQ7FjRGTy", cfg)
+    assert fake.sent("PUT", "/me/player/play")[-1][3] == {"context_uri": "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}
+    with pytest.raises(music.MusicError):
+        player.play_context("spotify:track:67Hna13dNDkZvBpTXRIaOJ", cfg)
+    with pytest.raises(music.MusicError) as missing:
+        player.play_context("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", carthing.default_music())
+    assert missing.value.code == "no_device"
+
+
 def test_preset_on_sleeping_speaker(api):
     player, _, _, _ = api
     cfg = carthing.default_music()

@@ -815,6 +815,24 @@ button:focus { outline: none; }
 .home-full .w-pixelworld, .w-pixelworld-full { min-height: 0; height: 100%; }
 .w-pixelworld canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 
+/* Pocket Tank (F32): helper RGB565 frames on a canvas. */
+.saver-pocket-tank { background: #041018; }
+.saver-pocket-tank canvas { position: absolute; left: 0; top: 0; width: 800px; height: 480px; image-rendering: pixelated; }
+.saver-pocket-tank .sv-t { z-index: 3; }
+.pt-off {
+  position: absolute; left: 0; right: 0; top: 50%; margin-top: -0.6em;
+  text-align: center; color: #C4A574; font: 600 18px var(--font-ui, sans-serif);
+  pointer-events: none;
+}
+.lay-pocket_tank { flex: 1; min-height: 0; position: relative; }
+.lay-pocket_tank .col { display: block; height: 100%; }
+.w-pocket-tank {
+  position: relative; width: 100%; height: 100%; min-height: 412px; overflow: hidden; background: #041018;
+}
+.home-full .w-pocket-tank, .w-pocket-tank-full, .screen.pocket-tank .w-pocket-tank { min-height: 0; height: 100%; }
+.screen.pocket-tank { display: flex; flex-direction: column; }
+.w-pocket-tank canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
 /* Season's Greetings (F30): server-drawn SVG scenes. An exception to the no-animation rule,
    kept to opacity, transform and the garland dash offset: a drifting, twinkling sky with shooting
    stars, chasing tree lights, flame flicker and snow. The flame glows stay still, and ss-still

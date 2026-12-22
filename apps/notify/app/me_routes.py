@@ -69,8 +69,36 @@ def _offered(user: PlatformUser, prefs: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _subscribe_links(server: str, topic: str) -> dict[str, str]:
     web = f"{server.rstrip('/')}/{quote(topic, safe='')}"
-    host = urlsplit(server).netloc or "ntfy.sh"
-    return {"web_url": web, "app_url": f"ntfy://{host}/{quote(topic, safe='')}"}
+    parts = urlsplit(server)
+    host = parts.netloc or "ntfy.sh"
+    # The ntfy app assumes https; a plain-http server needs saying so.
+    insecure = "?secure=false" if parts.scheme == "http" else ""
+    return {"web_url": web, "app_url": f"ntfy://{host}/{quote(topic, safe='')}{insecure}"}
+
+
+def _topics(user: PlatformUser, server: str, sub: dict[str, Any] | None) -> dict[str, Any]:
+    """How this person's topic is chosen: generated (ntfy.sh) or named by them (own server)."""
+    import stonepi_notify
+
+    named = stonepi_notify.is_own_server(server)
+    current = (sub or {}).get("topic") or ""
+    ready = stonepi_notify.topic_ready(sub, server)
+    if named and ready and current.startswith(stonepi_notify.TOPIC_PREFIX):
+        suggested = current
+    else:
+        suggested = stonepi_notify.suggest_topic(user.username, user_id=user.user_id)
+    prefix = stonepi_notify.TOPIC_PREFIX
+    return {
+        "named": named,
+        "prefix": prefix,
+        "suggested": suggested,
+        "suggested_suffix": suggested[len(prefix) :],
+        "max_suffix": stonepi_notify.TOPIC_MAX_LEN - len(prefix),
+        "server": server,
+        "host": urlsplit(server).netloc or server,
+        # Had a topic, but on another server (the admin moved it): pick one again.
+        "moved": bool(current) and not ready,
+    }
 
 
 def _payload(user: PlatformUser, allowed: bool) -> dict[str, Any]:
@@ -88,10 +116,14 @@ def _payload(user: PlatformUser, allowed: bool) -> dict[str, Any]:
         "subscribe": None,
         "groups": [],
         "needs_setup": allowed and available,
+        "topics": None,
     }
     if not allowed:
         return body
+    server = str(ntfy.get("server") or stonepi_notify.DEFAULT_NTFY_SERVER)
     sub = stonepi_notify.get_subscription(user.user_id)
+    ready = stonepi_notify.topic_ready(sub, server)
+    body["topics"] = _topics(user, server, sub)
     ticks = (sub or {}).get("events") or {}
     groups: dict[str, dict[str, Any]] = {}
     for item in _offered(user, stonepi_notify.load_prefs()):
@@ -112,15 +144,41 @@ def _payload(user: PlatformUser, allowed: bool) -> dict[str, Any]:
         body["subscription"] = {
             "enabled": sub["enabled"],
             "topic": sub["topic"],
+            "ready": ready,
             "quiet_hours": sub["quiet_hours"],
             "updated_at": sub["updated_at"],
         }
-        if sub["topic"]:
-            body["subscribe"] = _subscribe_links(str(ntfy.get("server") or ""), sub["topic"])
-    # Never set up = no personal topic yet. Someone who turned alerts off keeps
-    # their topic, so they don't get the "not set up" nudge again.
-    body["needs_setup"] = available and not (sub and sub["topic"])
+        if ready:
+            body["subscribe"] = _subscribe_links(server, sub["topic"])
+    # Never set up = no personal topic yet (on this server). Someone who turned alerts
+    # off keeps their topic, so they don't get the "not set up" nudge again.
+    body["needs_setup"] = available and not ready
     return body
+
+
+def _named_topic(user: PlatformUser, raw: Any) -> tuple[str | None, JSONResponse | None]:
+    """Check a topic the person typed: valid, not someone else's, and ntfy takes a message on it."""
+    import stonepi_notify
+
+    topic, problem = stonepi_notify.clean_topic(str(raw or ""))
+    if topic is None:
+        return None, _error(400, problem)
+    owner = stonepi_notify.topic_owner(topic)
+    if owner is not None and owner != user.user_id:
+        return None, _error(409, f"{topic} is already someone else's topic. Pick another name.")
+    result = stonepi_notify.deliver_ntfy(
+        title="StonePi",
+        body=f"Your StonePi alerts will arrive on {topic}.",
+        tags="white_check_mark",
+        source="notify",
+        event_id="notify.topic_check",
+        topic=topic,
+        user=user.user_id,
+    )
+    if not result.get("ok"):
+        cfg = stonepi_notify.load_destinations().get("ntfy") or {}
+        return None, _error(502, f"Topic not saved: {stonepi_notify.explain_failure(result, cfg=cfg)}")
+    return topic, None
 
 
 @router.get("/subscription")
@@ -150,10 +208,30 @@ async def put_subscription(request: Request):
         return _error(400, "Expected a JSON object")
 
     snapshot = {"username": user.username, "is_admin": user.is_admin}
+    ntfy = stonepi_notify.load_destinations().get("ntfy") or {}
+    server = str(ntfy.get("server") or stonepi_notify.DEFAULT_NTFY_SERVER)
+    named = stonepi_notify.is_own_server(server)
+    current = stonepi_notify.get_subscription(user.user_id)
+    if body.get("enabled") is True and not ntfy.get("enabled"):
+        return _error(409, "Phone alerts are not turned on for the household yet.")
+    topic: str | None = None
+    if "topic" in body:
+        if not named:
+            return _error(409, "On ntfy.sh StonePi makes your topic; use New topic to change it.")
+        topic, problem = _named_topic(user, body.get("topic"))
+        if problem is not None:
+            return problem
     if body.get("enabled") is True:
-        if not (stonepi_notify.load_destinations().get("ntfy") or {}).get("enabled"):
-            return _error(409, "Phone alerts are not turned on for the household yet.")
-        stonepi_notify.enable_subscription(user.user_id, **snapshot)
+        if named and topic is None and not stonepi_notify.topic_ready(current, server):
+            return _error(400, "Pick a topic for your phone first.")
+        if not named and current and not stonepi_notify.topic_ready(current, server):
+            # Back on ntfy.sh after an own server: a fresh random topic.
+            stonepi_notify.rotate_topic(user.user_id, username=user.username, server=server)
+        stonepi_notify.enable_subscription(user.user_id, **snapshot, topic=topic, server=server)
+    elif topic is not None:
+        if not (current and current.get("enabled")):
+            return _error(409, "Turn on personal alerts first.")
+        stonepi_notify.save_subscription(user.user_id, {"topic": topic, "server": server})
     updates: dict[str, Any] = dict(snapshot)
     if body.get("enabled") is False:
         updates["enabled"] = False
@@ -196,8 +274,9 @@ def _app_payload(user: PlatformUser, allowed: bool, app_id: str) -> dict[str, An
         return body
     sub = stonepi_notify.get_subscription(user.user_id)
     ticks = (sub or {}).get("events") or {}
-    body["enabled"] = bool(sub and sub["enabled"] and sub["topic"])
-    body["needs_setup"] = available and not (sub and sub["topic"])
+    ready = stonepi_notify.topic_ready(sub, str(ntfy.get("server") or ""))
+    body["enabled"] = bool(sub and sub["enabled"] and ready)
+    body["needs_setup"] = available and not ready
     # "dashboard" is every app: the Dashboard's bell panel.
     body["events"] = [
         {
@@ -291,7 +370,8 @@ def post_test(request: Request):
     if not _csrf_ok(request):
         return _error(403, "CSRF check failed")
     sub = stonepi_notify.get_subscription(user.user_id)
-    if not (sub and sub["enabled"] and sub["topic"]):
+    cfg = stonepi_notify.load_destinations().get("ntfy") or {}
+    if not (sub and sub["enabled"] and stonepi_notify.topic_ready(sub, str(cfg.get("server") or ""))):
         return _error(409, "Turn on personal alerts first.")
     result = stonepi_notify.deliver_ntfy(
         title="StonePi",
@@ -303,7 +383,7 @@ def post_test(request: Request):
         user=user.user_id,
     )
     if not result.get("ok"):
-        return _error(502, str(result.get("message") or "Test failed")[:160])
+        return _error(502, stonepi_notify.explain_failure(result, cfg=cfg)[:200])
     return {"ok": True, "message": "Test sent."}
 
 
@@ -320,5 +400,8 @@ def post_rotate(request: Request):
         return _error(403, "CSRF check failed")
     if not stonepi_notify.get_subscription(user.user_id):
         return _error(409, "Turn on personal alerts first.")
-    stonepi_notify.rotate_topic(user.user_id, username=user.username)
+    server = str((stonepi_notify.load_destinations().get("ntfy") or {}).get("server") or stonepi_notify.DEFAULT_NTFY_SERVER)
+    if stonepi_notify.is_own_server(server):
+        return _error(409, "On your own ntfy server you name your topic; change it instead.")
+    stonepi_notify.rotate_topic(user.user_id, username=user.username, server=server)
     return _payload(user, allowed)

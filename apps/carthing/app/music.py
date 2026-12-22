@@ -415,6 +415,22 @@ class Player:
         self._stale()
         return str(preset.get("name") or "")
 
+    def play_context(self, uri: str, music_cfg: dict) -> None:
+        """Start a playlist or album on the active speaker, or the saved default when nothing is playing."""
+        if uri_kind(uri) not in ("playlist", "album"):
+            raise MusicError("unsupported", "That isn't a Spotify playlist or album.")
+        device = ""
+        if not self.now_playing(max_age=2.0).get("active"):
+            device = self._resolve((music_cfg or {}).get("default_device"))
+            if not device:
+                raise MusicError("no_device", "Nothing is playing. Pick a speaker under Speakers first.")
+        self._call(
+            "PUT", "/me/player/play",
+            params={"device_id": device} if device else None,
+            body={"context_uri": uri},
+        )
+        self._stale()
+
     # ── Artwork ──────────────────────────────────────────────────────────
     def art_path(self, key: str) -> Path | None:
         """Cached artwork for ``key`` (fetched from Spotify's CDN the first time)."""

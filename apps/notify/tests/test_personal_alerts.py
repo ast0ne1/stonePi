@@ -340,12 +340,12 @@ def test_connect_with_ntfy_sh():
     assert ntfy["enabled"] is True and ntfy["server"] == "https://ntfy.sh"
 
 
-def test_connect_own_server_needs_address():
+def test_connect_own_server_needs_address(own_server):
     stonepi_notify.save_destinations({"ntfy": {"enabled": False}})
     r = _post(admin(), "/alerts/connect", server_choice="own", server="")
     assert "err=" in r.headers["location"]
     assert stonepi_notify.load_destinations()["ntfy"]["enabled"] is False
-    _post(admin(), "/alerts/connect", server_choice="own", server="https://ntfy.example.com")
+    _post(admin(), "/alerts/connect", server_choice="own", server="https://ntfy.example.com", auth="token")
     assert stonepi_notify.load_destinations()["ntfy"]["server"] == "https://ntfy.example.com"
 
 
@@ -554,3 +554,190 @@ def test_clear_hides_panel_entries_for_you_only_and_keeps_history():
     time.sleep(0.01)
     _deliver_to(ALICE, "newscast.publication_available", title="Tomorrow's paper")
     assert client.get("/api/me/apps/dashboard").json()["recent"][0]["title"] == "Tomorrow's paper"
+
+
+
+# -- own ntfy server: sign-in checked on save, named stonepi- topics -------------------------
+
+
+@pytest.fixture
+def own_server(monkeypatch):
+    """No network and no real Vault: record checks and secrets instead."""
+    from app import phone_alerts
+
+    box = {"checks": [], "secrets": {}, "check": {"ok": True, "message": "Sent.", "status": 200}}
+
+    def fake_check(server, **kwargs):
+        box["checks"].append((server, kwargs))
+        return dict(box["check"])
+
+    monkeypatch.setattr(stonepi_notify, "check_ntfy", fake_check)
+    monkeypatch.setattr(stonepi_notify, "vault_ntfy_password", lambda: box["secrets"].get("STONEPI_NTFY_PASSWORD", ""))
+    monkeypatch.setattr(stonepi_notify, "vault_ntfy_token", lambda: box["secrets"].get("STONEPI_NTFY_TOKEN", ""))
+    monkeypatch.setattr(phone_alerts, "_save_secret", lambda key, value: box["secrets"].__setitem__(key, value) or True)
+    return box
+
+
+def test_connect_own_server_with_username_and_password(own_server):
+    stonepi_notify.save_destinations({"ntfy": {"enabled": False}})
+    r = _post(admin(), "/alerts/connect", server_choice="own", server="https://ntfy.home.example/",
+              auth="password", username="stonepi", password="s3cret")
+    assert r.headers["location"].endswith("#choose"), r.headers["location"]
+    assert own_server["checks"] == [
+        ("https://ntfy.home.example", {"auth": "password", "token": None, "username": "stonepi", "password": "s3cret"})
+    ]
+    assert own_server["secrets"] == {"STONEPI_NTFY_PASSWORD": "s3cret"}
+    ntfy = stonepi_notify.load_destinations()["ntfy"]
+    assert (ntfy["enabled"], ntfy["server"], ntfy["auth"], ntfy["username"]) == (
+        True, "https://ntfy.home.example", "password", "stonepi")
+    assert "s3cret" not in str(ntfy)
+
+
+def test_connect_refused_sign_in_turns_nothing_on(own_server):
+    stonepi_notify.save_destinations({"ntfy": {"enabled": False}})
+    own_server["check"] = {"ok": False, "status": 401, "message": "The ntfy server refused StonePi's sign-in."}
+    r = _post(admin(), "/alerts/connect", server_choice="own", server="https://ntfy.home.example",
+              auth="password", username="stonepi", password="wrong")
+    assert "refused" in r.headers["location"].replace("%20", " ")
+    ntfy = stonepi_notify.load_destinations()["ntfy"]
+    assert ntfy["enabled"] is False
+    assert ntfy["server"] == "https://ntfy.home.example" and ntfy["username"] == "stonepi"  # kept for the next try
+    assert own_server["secrets"] == {}  # an unchecked password is never stored
+
+
+def test_connect_password_sign_in_needs_username_and_password(own_server):
+    stonepi_notify.save_destinations({"ntfy": {"enabled": False}})
+    r = _post(admin(), "/alerts/connect", server_choice="own", server="https://ntfy.home.example", auth="password", password="x")
+    assert "username" in r.headers["location"]
+    r = _post(admin(), "/alerts/connect", server_choice="own", server="https://ntfy.home.example", auth="password", username="u")
+    assert "password" in r.headers["location"]
+    assert own_server["checks"] == []
+
+
+def test_advanced_checks_own_server_and_keeps_saved_password(own_server):
+    own_server["secrets"]["STONEPI_NTFY_PASSWORD"] = "saved"
+    stonepi_notify.save_destinations({"ntfy": {"enabled": True, "server": "https://ntfy.home.example",
+                                               "auth": "password", "username": "stonepi"}})
+    r = _post(admin(), "/alerts/connection", action="save", server="https://ntfy.home.example",
+              auth="password", username="stonepi", password="", default_priority="3")
+    assert "msg=Saved." in r.headers["location"]
+    assert own_server["checks"][0][1]["password"] is None  # blank = check with the saved one
+    own_server["check"] = {"ok": False, "status": 403, "message": "can't send"}
+    r = _post(admin(), "/alerts/connection", action="save", server="https://other.example",
+              auth="token", token="tk_new", default_priority="3")
+    assert "err=Not%20saved" in r.headers["location"]
+    assert stonepi_notify.load_destinations()["ntfy"]["server"] == "https://ntfy.home.example"
+    assert "STONEPI_NTFY_TOKEN" not in own_server["secrets"]
+
+
+def test_alerts_page_shows_sign_in_and_access_rule(own_server):
+    stonepi_notify.save_destinations({"ntfy": {"enabled": True, "server": "https://ntfy.home.example",
+                                               "auth": "password", "username": "stonepi"}})
+    html = admin().get("/alerts").text
+    assert 'name="auth" value="password" checked' in html
+    assert "ntfy access stonepi 'stonepi-*' write-only" in html
+
+
+def _own(server="https://ntfy.home.example"):
+    stonepi_notify.save_destinations({"ntfy": {"enabled": True, "server": server, "auth": "password", "username": "stonepi"}})
+
+
+def test_me_own_server_suggests_stonepi_username_topic():
+    _own()
+    body = alice().get("/api/me/subscription").json()
+    assert body["topics"]["named"] is True
+    assert body["topics"]["suggested"] == "stonepi-alice"
+    assert body["topics"]["suggested_suffix"] == "alice"
+    assert body["needs_setup"] is True
+
+
+def test_me_own_server_turn_on_needs_a_topic():
+    _own()
+    r = alice().put("/api/me/subscription", json={"enabled": True}, headers=H)
+    assert r.status_code == 400 and "topic" in r.json()["message"]
+
+
+def test_me_own_server_turn_on_with_named_topic(fresh):
+    _own()
+    body = alice().put("/api/me/subscription", json={"enabled": True, "topic": "alice-phone"}, headers=H).json()
+    assert body["subscription"]["topic"] == "stonepi-alice-phone"
+    assert body["subscription"]["ready"] is True and body["needs_setup"] is False
+    assert body["subscribe"]["web_url"] == "https://ntfy.home.example/stonepi-alice-phone"
+    assert body["subscribe"]["app_url"] == "ntfy://ntfy.home.example/stonepi-alice-phone"
+    assert fresh["sent"][-1]["topic"] == "stonepi-alice-phone"  # checked by sending to it
+    assert fresh["sent"][-1]["event_id"] == "notify.topic_check"
+
+
+def test_me_own_server_prefix_is_fixed_and_pasted_topic_works():
+    _own()
+    body = alice().put("/api/me/subscription", json={"enabled": True, "topic": "stonepi-alice"}, headers=H).json()
+    assert body["subscription"]["topic"] == "stonepi-alice"
+    for bad in ("", "has space", "slash/topic", "x" * 60):
+        r = alice().put("/api/me/subscription", json={"topic": bad}, headers=H)
+        assert r.status_code == 400, bad
+    assert stonepi_notify.get_subscription(ALICE)["topic"] == "stonepi-alice"
+
+
+def test_me_own_server_topic_taken_by_someone_else():
+    _own()
+    admin().put("/api/me/subscription", json={"enabled": True, "topic": "family"}, headers=H)
+    r = alice().put("/api/me/subscription", json={"enabled": True, "topic": "FAMILY"}, headers=H)
+    assert r.status_code == 409 and "someone else" in r.json()["message"]
+    # Suggestions skip a taken name.
+    admin().put("/api/me/subscription", json={"topic": "alice"}, headers=H)
+    assert alice().get("/api/me/subscription").json()["topics"]["suggested"] == "stonepi-alice-2"
+
+
+def test_me_own_server_change_topic_refused_by_server_keeps_old(fresh, monkeypatch):
+    _own()
+    alice().put("/api/me/subscription", json={"enabled": True, "topic": "alice"}, headers=H)
+    monkeypatch.setattr(stonepi_notify, "deliver_ntfy", lambda **kw: {"ok": False, "status": 403, "message": "forbidden"})
+    r = alice().put("/api/me/subscription", json={"topic": "alice-new"}, headers=H)
+    assert r.status_code == 502
+    assert "write access to stonepi-*" in r.json()["message"]
+    assert stonepi_notify.get_subscription(ALICE)["topic"] == "stonepi-alice"
+
+
+def test_me_own_server_change_topic_and_no_rotate():
+    _own()
+    client = alice()
+    client.put("/api/me/subscription", json={"enabled": True, "topic": "alice"}, headers=H)
+    body = client.put("/api/me/subscription", json={"topic": "alice-ipad"}, headers=H).json()
+    assert body["subscription"]["topic"] == "stonepi-alice-ipad"
+    assert client.post("/api/me/rotate", headers=H).status_code == 409
+
+
+def test_me_topic_is_not_named_on_ntfy_sh():
+    r = alice().put("/api/me/subscription", json={"enabled": True, "topic": "alice"}, headers=H)
+    assert r.status_code == 409
+    assert alice().get("/api/me/subscription").json()["topics"]["named"] is False
+
+
+def test_server_move_asks_for_a_topic_again_and_skips_old_topic(fresh):
+    client = alice()
+    old = client.put("/api/me/subscription", json={"enabled": True, "events": {"newscast.publication_available": True}},
+                     headers=H).json()["subscription"]["topic"]
+    _own()
+    body = client.get("/api/me/subscription").json()
+    assert body["needs_setup"] is True and body["topics"]["moved"] is True and body["subscribe"] is None
+    assert client.get("/api/me/apps/dashboard").json()["needs_setup"] is True
+    # An alert now goes nowhere for Alice: her ntfy.sh topic isn't used on the new server.
+    subs = {uid: sub for uid, sub in stonepi_notify.load_subscriptions().items()
+            if stonepi_notify.topic_ready(sub, "https://ntfy.home.example")}
+    assert ALICE not in subs and old
+    body = client.put("/api/me/subscription", json={"enabled": True, "topic": "alice"}, headers=H).json()
+    assert body["needs_setup"] is False and body["subscription"]["topic"] == "stonepi-alice"
+
+
+def test_http_server_link_tells_the_app_not_to_use_https():
+    _own("http://192.168.0.50:2586")
+    body = alice().put("/api/me/subscription", json={"enabled": True, "topic": "alice"}, headers=H).json()
+    assert body["subscribe"]["app_url"] == "ntfy://192.168.0.50:2586/stonepi-alice?secure=false"
+
+
+def test_admin_test_skips_a_topic_from_the_old_server(fresh):
+    admin().put("/api/me/subscription", json={"enabled": True}, headers=H)  # ntfy.sh topic
+    _own()
+    r = _post(admin(), "/alerts/test")
+    assert "err=" in r.headers["location"]
+    assert not any(m.get("event_id") == "notify.test" for m in fresh["sent"])

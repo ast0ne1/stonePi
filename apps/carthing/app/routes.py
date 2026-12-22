@@ -19,11 +19,12 @@ from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from stonepi_display import carthing
 
-from app import __asset_rev__, __version__, music, radio, seasons, state
+from app import __asset_rev__, __version__, music, radio, seasons, state, tank
 from app.config import ROOT_DIR
 
 templates = Jinja2Templates(directory=str(ROOT_DIR / "app" / "templates"))
@@ -176,8 +177,8 @@ def _widget(widget: dict, config: dict | None = None, web_names: dict[str, str] 
             "every_s": WEB_WIDGET_EVERY_S,
             "size_key": "page" if full_h else "widget",  # the whole screen when there's no strip
         }
-    if wid in ("clock", "weather", "time", "audio", "pixelworld"):
-        return {**view, "kind": wid, "edge": wid == "pixelworld" and full_h}
+    if wid in ("clock", "weather", "time", "audio", "pixelworld", "pocket_tank"):
+        return {**view, "kind": wid, "edge": wid in ("pixelworld", "pocket_tank") and full_h}
     if wid == "seasons":
         cfg = config or carthing.default_config()
         ss = _seasons(cfg, pages=True)
@@ -251,6 +252,8 @@ def _page_view(caller: Caller, index: int) -> dict[str, Any]:
         kind = "audio"  # Spotify / Radio launcher edge to edge under the strip
     elif kind == "full" and cols and cols[0] and cols[0][0].get("kind") == "pixelworld":
         kind = "pixelworld"  # live town edge to edge under the strip
+    elif kind == "full" and cols and cols[0] and cols[0][0].get("kind") == "pocket_tank":
+        kind = "pocket_tank"  # live tank edge to edge under the strip
     elif kind == "full" and cols and cols[0] and cols[0][0].get("kind") == "seasons":
         kind = "seasons"  # the scene edge to edge under the strip
     elif kind == "full" and cols and cols[0] and cols[0][0].get("edge") and cols[0][0].get("kind") in ("radio", "music_skin"):
@@ -327,6 +330,8 @@ def view_list(request: Request, mini: str, kind: str = Query("", alias="list")):
         return view_music(request)
     if mini == "radio":
         return view_radio(request)
+    if mini == "pocket_tank":
+        return view_pocket_tank(request)
     if mini == "system":
         return _render(request, "system.html", caller, _system_view(state.feed("system")))
     data = state.feed(mini)
@@ -502,6 +507,79 @@ def world_state_api(request: Request):
     if not caller.ok:
         return JSONResponse({"ok": False, "enabled": False, "summary": "Not allowed", "plots": []}, status_code=403)
     return state.world_state()
+
+
+@router.get("/v/pocket_tank", response_class=HTMLResponse)
+def view_pocket_tank(request: Request):
+    """Pocket Tank mini-app: the live household tank on the glass."""
+    caller = _caller(request)
+    if not caller.ok:
+        return _denied(request, caller)
+    cfg = caller.config
+    return _render(
+        request,
+        "pocket_tank.html",
+        caller,
+        {
+            "header": carthing.page_header(cfg, {}),
+            "dots": _page_dots(cfg),
+            "weather": state.weather(cfg),
+        },
+    )
+
+
+@router.get("/tank/status")
+def tank_status(request: Request):
+    caller = _caller(request)
+    if not caller.ok:
+        return JSONResponse({"ok": False}, status_code=403)
+    return tank.ping()
+
+
+@router.get("/tank/frame")
+def tank_frame(request: Request, since: int | None = Query(None, ge=0, le=0xFFFFFFFF)):
+    caller = _caller(request)
+    if not caller.ok:
+        return JSONResponse({"ok": False}, status_code=403)
+    raw = tank.frame(since)
+    if not raw:
+        return Response(status_code=503)
+    return Response(content=raw, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
+
+
+def _tank_body(raw: bytes, content_type: str) -> dict[str, Any]:
+    text = raw.decode("utf-8", "ignore").strip()
+    if "json" in (content_type or ""):
+        try:
+            data = json.loads(text or "{}")
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
+    return {"line": text}
+
+
+@router.post("/tank/touch")
+async def tank_touch(request: Request):
+    caller = _caller(request)
+    if not caller.ok:
+        return JSONResponse({"ok": False}, status_code=403)
+    data = _tank_body(await request.body(), request.headers.get("content-type") or "")
+    # In a worker thread: a helper that is slow to answer must not hold up the whole panel.
+    return {"ok": await run_in_threadpool(tank.touch, str(data.get("line") or ""))}
+
+
+@router.post("/tank/sleep")
+async def tank_sleep(request: Request):
+    caller = _caller(request)
+    if not caller.ok:
+        return JSONResponse({"ok": False}, status_code=403)
+    data = _tank_body(await request.body(), request.headers.get("content-type") or "")
+    if "asleep" in data:
+        asleep = bool(data.get("asleep"))
+    else:
+        line = str(data.get("line") or "").strip()
+        asleep = line in ("1", "S 1", "s 1")
+    return {"ok": await run_in_threadpool(tank.sleep, asleep)}
 
 
 @router.get("/unit-state")
@@ -759,7 +837,7 @@ def tick(request: Request):
 
     if caller.kind == "device":
         connector.note_tick()
-    frev = state.feeds_rev([m for m in shown if m not in ("music", "radio")])
+    frev = state.feeds_rev([m for m in shown if m not in ("music", "radio", "pocket_tank")])
     # Music on a page, as the live line, or the artwork screensaver: follow the track too.
     music_age = NP_AGE["widget"] if "music" in shown else NP_AGE["saver"] if _music_cfg(cfg)["saver_artwork"] else 0
     if music_age and music.player.connected():
@@ -779,6 +857,7 @@ def tick(request: Request):
     return {
         "ok": True,
         "rev": caller.panel.get("rev") or "",
+        "assets": __asset_rev__,  # the panel reloads when an update changed its scripts or styles
         "frev": frev,
         "backlight": caller.kind == "device" and connector.has_backlight(),
         **_clock_offset(),
@@ -1368,7 +1447,31 @@ def _wire_remote() -> None:
     remote.run_playback = remote_playback
 
 
+def nfc_play(uri: str) -> None:
+    """A playlist or album tag: start it on the house Spotify account. The panel is told separately."""
+    cfg = _remote_config()
+    if not cfg:
+        raise music.MusicError("off", "The Car Thing panel is off.")
+    music.player.play_context(uri, _music_cfg(cfg))
+
+
+def nfc_allowed() -> bool:
+    """Tags follow the config like a button would: the panel is on and Open Music is allowed."""
+    cfg = _remote_config()
+    return bool(cfg) and "open:music" in set(cfg.get("allowed_actions") or [])
+
+
+def _wire_nfc() -> None:
+    from app.nfc import reader as nfc_reader
+    from app.remote import remote
+
+    nfc_reader.play = nfc_play
+    nfc_reader.allowed = nfc_allowed
+    nfc_reader.emit = remote.push
+
+
 _wire_remote()
+_wire_nfc()
 
 
 @router.get("/remote/wait")

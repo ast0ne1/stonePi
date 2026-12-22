@@ -10,6 +10,27 @@
 </li>
 {%- endmacro %}
 
+{# Sign in to your own ntfy server: username and password, or an access token (secrets in the Vault). #}
+{% macro signin_fields(o) -%}
+<div class="signin stack" role="radiogroup" aria-label="Sign in to ntfy with">
+  <span class="signin-label">Sign in with</span>
+  <div class="signin-methods">
+    <label class="check"><input type="radio" name="auth" value="password" {% if o.auth == 'password' %}checked{% endif %} /> <span>Username and password</span></label>
+    <label class="check"><input type="radio" name="auth" value="token" {% if o.auth != 'password' %}checked{% endif %} /> <span>Access token</span></label>
+  </div>
+  <div class="signin-fields signin-password stack">
+    <label>Username <input type="text" name="username" value="{{ o.username }}" autocomplete="off" spellcheck="false" autocapitalize="off" /></label>
+    <label>Password {% if o.password_set %}<span class="muted">(saved in Vault)</span>{% endif %}
+      <input type="password" name="password" value="" autocomplete="new-password" placeholder="{{ 'Leave blank to keep the saved password' if o.password_set else '' }}" /></label>
+  </div>
+  <div class="signin-fields signin-token stack">
+    <label>Access token {% if o.token_set %}<span class="muted">(saved in Vault)</span>{% else %}<span class="muted">(optional for an open server)</span>{% endif %}
+      <input type="password" name="token" value="" autocomplete="off" placeholder="{{ 'Leave blank to keep the saved token' if o.token_set else 'tk_…' }}" /></label>
+  </div>
+  <p class="hint">StonePi checks it can send before saving. On a server with <code>auth-default-access: deny-all</code>, give StonePi's account write access to <code>{{ o.topic_prefix }}*</code>, e.g. <code>ntfy access {{ o.username or '<user>' }} '{{ o.topic_prefix }}*' write-only</code>, and each person read access to their own topic. Each person picks their own <code>{{ o.topic_prefix }}…</code> topic on their phone page.</p>
+</div>
+{%- endmacro %}
+
 {% macro test_button(label="Send test") -%}
 <form method="post" action="/alerts/test" class="inline-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
@@ -40,15 +61,13 @@
     </label>
     <label class="choice">
       <input type="radio" name="server_choice" value="own" {% if o.own_server %}checked{% endif %} />
-      <span><strong>Your own ntfy server or account</strong>
-        <span class="hint">Private server address plus an access token (kept in the Vault).</span>
-        <span class="choice-fields stack">
-          <label>Server <input type="url" name="server" value="{{ o.server if o.own_server else '' }}" placeholder="https://ntfy.example.com" autocomplete="off" spellcheck="false" /></label>
-          <label>Access token {% if o.token_set %}<span class="muted">(saved in Vault)</span>{% endif %}
-            <input type="password" name="token" value="" autocomplete="off" placeholder="{{ 'Leave blank to keep the saved token' if o.token_set else 'Optional' }}" /></label>
-        </span>
-      </span>
+      <span><strong>Your own ntfy server</strong>
+        <span class="hint">Your hosted ntfy address, signed in with a username and password or an access token (kept in the Vault). Everyone names their own topic.</span></span>
     </label>
+  </div>
+  <div class="own-server-fields stack">
+    <label>Server <input type="url" name="server" value="{{ o.server if o.own_server else '' }}" placeholder="https://ntfy.example.com" autocomplete="off" spellcheck="false" /></label>
+    {{ signin_fields(o) }}
   </div>
   <div class="row-actions">
     <button class="btn btn-primary btn-with-icon" type="submit">{{ svg('check') }} Turn on phone alerts</button>
@@ -206,12 +225,12 @@
   <summary><h2 class="section-heading">{{ filter_icon('sliders') }} Advanced</h2></summary>
   <form method="post" action="/alerts/connection" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-    <label>Server <input type="url" name="server" value="{{ o.server }}" autocomplete="off" spellcheck="false" /></label>
-    <label>Access token {% if o.token_set %}<span class="muted">(saved in Vault)</span>{% else %}<span class="muted">(optional)</span>{% endif %}
-      <input type="password" name="token" value="" autocomplete="off" placeholder="Leave blank to keep" /></label>
+    <label>Server <input type="url" name="server" value="{{ o.server }}" autocomplete="off" spellcheck="false" />
+      <span class="hint">https://ntfy.sh, or your own ntfy server's address.</span></label>
+    {{ signin_fields(o) }}
     <label>Household channel <span class="muted">(optional)</span>
       <input type="text" name="household_topic" value="{{ o.household_topic }}" autocomplete="off" spellcheck="false" placeholder="e.g. a kitchen tablet topic" />
-      <span class="hint">A shared topic for household alerts only, never anyone's personal ones. Use a long, random name on ntfy.sh.</span></label>
+      <span class="hint">A shared topic for household alerts only, never anyone's personal ones. Use a long, random name on ntfy.sh; on your own server, start it with {{ o.topic_prefix }} so the same access rule covers it.</span></label>
     <label>Default priority (1&ndash;5) <input type="number" name="default_priority" min="1" max="5" value="{{ o.default_priority }}" /></label>
     <label class="check">
       <input type="checkbox" name="outputs_required" value="1" {% if outputs_required %}checked{% endif %} />

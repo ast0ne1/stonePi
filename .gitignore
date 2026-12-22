@@ -21,6 +21,11 @@ apps/*/data/
 !apps/*/app/data/
 !apps/*/app/data/**
 
+# Pocket Tank helper (built locally / on the Pi; don't ship the binary)
+apps/carthing/pocket-tank/host/tankhost
+apps/carthing/pocket-tank/host/tankhost.exe
+apps/carthing/pocket-tank/host/build/
+
 # Virtualenvs / caches / build
 .venv/
 venv/

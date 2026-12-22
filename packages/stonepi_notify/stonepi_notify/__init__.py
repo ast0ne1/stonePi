@@ -5,10 +5,14 @@ from __future__ import annotations
 from .bell import cleared_at, last_alert, mark_cleared, mark_seen, recent_alerts, seen_at, unseen
 from .destinations import (
     DEFAULT_NTFY_SERVER,
+    NTFY_AUTH_METHODS,
+    VAULT_NTFY_PASSWORD_KEY,
     VAULT_NTFY_TOKEN_KEY,
+    is_own_server,
     load_destinations,
     save_destinations,
     configure as configure_destinations,
+    vault_ntfy_password,
     vault_ntfy_token,
 )
 from .history import append_history, load_history
@@ -23,9 +27,12 @@ from .ingest import (
     roster,
     save_prefs,
 )
-from .ntfy import deliver_ntfy, publish_ntfy, send_test_notification
+from .ntfy import CHECK_TOPIC, auth_header, check_ntfy, deliver_ntfy, explain_failure, publish_ntfy, send_test_notification
 from .service import configure, start_scheduler
 from .subscriptions import (
+    TOPIC_MAX_LEN,
+    TOPIC_PREFIX,
+    clean_topic,
     disable_subscription,
     enable_subscription,
     generate_topic,
@@ -35,11 +42,28 @@ from .subscriptions import (
     redact_topic,
     rotate_topic,
     save_subscription,
+    suggest_topic,
+    topic_owner,
+    topic_ready,
 )
 
 __all__ = [
+    "CHECK_TOPIC",
     "DEFAULT_NTFY_SERVER",
+    "NTFY_AUTH_METHODS",
+    "TOPIC_MAX_LEN",
+    "TOPIC_PREFIX",
+    "VAULT_NTFY_PASSWORD_KEY",
     "VAULT_NTFY_TOKEN_KEY",
+    "auth_header",
+    "check_ntfy",
+    "clean_topic",
+    "explain_failure",
+    "is_own_server",
+    "suggest_topic",
+    "topic_owner",
+    "topic_ready",
+    "vault_ntfy_password",
     "append_history",
     "configure",
     "configure_destinations",

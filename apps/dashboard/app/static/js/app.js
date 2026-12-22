@@ -273,18 +273,22 @@ function formUrl(form) {
   return form.getAttribute("action") || window.location.pathname;
 }
 
-document.querySelectorAll("form[data-confirm]").forEach((form) => {
+// data-confirm goes on the form (every submit asks) or on one button (only that button asks).
+document.querySelectorAll("form").forEach((form) => {
+  if (!form.dataset.confirm && !form.querySelector("button[data-confirm]")) return;
   form.addEventListener("submit", (event) => {
     if (form.dataset.confirmPassed === "1") {
       delete form.dataset.confirmPassed;
       return;
     }
-    event.preventDefault();
     const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
+    const source = submitter?.dataset.confirm ? submitter : form;
+    if (!source.dataset.confirm) return;
+    event.preventDefault();
     askConfirm({
-      title: form.dataset.confirm,
-      body: form.dataset.confirmDetail || "",
-      okLabel: form.dataset.confirmOk || "Continue",
+      title: source.dataset.confirm,
+      body: source.dataset.confirmDetail || "",
+      okLabel: source.dataset.confirmOk || "Continue",
     }).then((ok) => {
       if (!ok) return;
       form.dataset.confirmPassed = "1";

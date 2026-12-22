@@ -57,7 +57,8 @@ def notifications_page(request: Request):
         state = {"allowed": False, "available": False, "groups": []}
     sub = state.get("subscription") or {}
     subscribe = state.get("subscribe") or {}
-    enabled = bool(sub.get("enabled") and sub.get("topic"))
+    # "ready": the topic is on the household's current ntfy server (missing = older Notify = yes).
+    enabled = bool(sub.get("enabled") and sub.get("topic") and sub.get("ready", True))
     return _html(
         request,
         "notifications.html",
@@ -106,8 +107,18 @@ async def notifications_action(request: Request):
     cookies = dict(request.cookies)
 
     if action == "on":
-        status, body = services.notify_request("PUT", "/api/me/subscription", cookies, {"enabled": True})
-        done = "Personal alerts are on. Scan the code with your phone."
+        payload: dict = {"enabled": True}
+        if "topic" in form:  # own ntfy server: the person names their topic
+            payload["topic"] = str(form.get("topic") or "").strip()
+        status, body = services.notify_request("PUT", "/api/me/subscription", cookies, payload)
+        if "topic" in payload:
+            done = "Personal alerts are on. Subscribe to your topic in the ntfy app."
+        else:
+            done = "Personal alerts are on. Scan the code with your phone."
+    elif action == "topic":
+        topic = str(form.get("topic") or "").strip()
+        status, body = services.notify_request("PUT", "/api/me/subscription", cookies, {"topic": topic})
+        done = "Topic changed. Subscribe to the new topic in the ntfy app."
     elif action == "off":
         status, body = services.notify_request("PUT", "/api/me/subscription", cookies, {"enabled": False})
         done = "Personal alerts are off."

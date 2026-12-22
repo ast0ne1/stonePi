@@ -1,0 +1,9 @@
+{% from "_strip.html" import strip %}
+{% set hd = header %}
+<section class="screen pocket-tank{% if hd.mode != 'always' %} home-full{% endif %}" data-screen="pocket_tank" data-app="pocket_tank" data-url="v/app/pocket_tank">
+  {{ strip(hd, "Pocket Tank", dots, 0, False, False, weather) }}
+  <div class="w-pocket-tank w-pocket-tank-full" data-pt-tank>
+    <canvas width="800" height="480" data-pt></canvas>
+    <p class="pt-off" data-pt-off hidden>Pocket Tank is starting…</p>
+  </div>
+</section>

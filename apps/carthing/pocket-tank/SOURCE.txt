@@ -1,0 +1,19 @@
+Pocket Tank vendored for StonePi Car Thing (F32).
+
+Upstream: https://github.com/mediacutlet/pocket-tank
+Tag: v0.4.5
+Commit: 0436a5f2d1369f063c8404cc815a24971b99949d
+
+License: PolyForm Noncommercial 1.0.0 (see LICENSE and NOTICE).
+Required Notice: Copyright (c) 2026 Strato Doumanis
+Required Notice: Pocket Tank, by StratoBuilds. Free for everyone at https://pocketank.com
+Required Notice: For any commercial use, ask first: strato@pocketank.com
+
+Kept: common/, model/out/{model_q4.bin,tokenizer.bin}, sim ports (advisor_llm,
+persist, net, pt_inflate), firmware touch port + headers needed by that port,
+LICENSE, NOTICE.
+Dropped: installer, OTA, audio bank, tank-link radio.
+
+StonePi additions live in host/ (tankhost, board stubs) and the TANK_CARTHING
+world in common/tank.h + common/version.h. sim/persist_port_sim.c: files are
+replaced whole and flushed to the card, so a power cut can't cut a save short.

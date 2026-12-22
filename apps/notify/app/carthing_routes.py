@@ -258,7 +258,7 @@ async def panel_proxy(request: Request, path: str):
     if denied is not None:
         return denied
     target = "/" + path
-    if request.method == "POST" and target not in {"/restart", "/music/cmd", "/radio/cmd"}:
+    if request.method == "POST" and target not in {"/restart", "/music/cmd", "/radio/cmd", "/tank/touch", "/tank/sleep"}:
         return Response(status_code=405)
     # The preview's commands are JSON (panel.js). A cross-site page can only send JSON after a
     # CORS preflight this proxy never answers, so requiring it keeps another site from

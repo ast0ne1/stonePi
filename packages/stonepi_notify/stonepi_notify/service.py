@@ -25,10 +25,16 @@ def configure(
     webhook_url_fn: Callable[[], str] | None = None,
     push_trmnl_fn: Callable[[], dict] | None = None,
     people_fn: PeopleFn | None = None,
+    vault_password_fn: Callable[[], str] | None = None,
 ) -> None:
     global _push_fn
     data = Path(data_dir)
-    configure_destinations(data_dir=data, vault_token_fn=vault_token_fn, webhook_url_fn=webhook_url_fn)
+    configure_destinations(
+        data_dir=data,
+        vault_token_fn=vault_token_fn,
+        webhook_url_fn=webhook_url_fn,
+        vault_password_fn=vault_password_fn,
+    )
     configure_history(data)
     configure_ingest(data, people_fn=people_fn)
     configure_subscriptions(data)

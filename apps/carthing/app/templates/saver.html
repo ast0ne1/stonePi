@@ -54,6 +54,13 @@
   {% endif %}
   {% if saver.web.time %}{{ corner_time }}{% endif %}
 </div>
+{% elif saver.style == "pocket_tank" %}
+{#- Pocket Tank (F32): live aquarium frames from the Pi helper. Touch tends the tank. -#}
+<div class="saver-inner saver-pocket-tank" data-saver="pocket_tank">
+  <canvas width="800" height="480" data-pt></canvas>
+  <p class="pt-off" data-pt-off hidden>Pocket Tank is starting…</p>
+  {% if saver.pocket_tank.time %}{{ corner_time }}{% endif %}
+</div>
 {% elif saver.style == "pixelworld" %}
 {#- Pixel World (F19): live town canvas; panel.js drives frames via StonePiWorld. -#}
 <div class="saver-inner saver-pixelworld" data-saver="pixelworld">

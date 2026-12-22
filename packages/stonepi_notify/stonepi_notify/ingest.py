@@ -20,7 +20,7 @@ from stonepi_contracts import (
 from .destinations import load_destinations
 from .history import append_history
 from .ntfy import publish_ntfy
-from .subscriptions import in_quiet_hours, load_subscriptions, redact_topic
+from .subscriptions import in_quiet_hours, load_subscriptions, redact_topic, topic_ready
 
 logger = logging.getLogger("stonepi.notify.ingest")
 
@@ -351,7 +351,8 @@ def ingest_event(raw: dict[str, Any] | None, *, now: datetime | None = None) -> 
     if _is_duplicate(event):
         return {"ok": True, "delivered": False, "message": "deduped"}
 
-    subs = load_subscriptions()
+    # Only topics set up on the current server: after a server move, old ones wait for a new pick.
+    subs = {uid: sub for uid, sub in load_subscriptions().items() if topic_ready(sub, str(dest.get("server") or ""))}
     audience = effective_audience(event, approval)
     allowed, admins = roster(subs)
     recipients = plan_recipients(

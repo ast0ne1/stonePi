@@ -267,6 +267,14 @@
 </div>
 {%- endmacro %}
 
+{#- Full-page Pocket Tank (F32): live aquarium; panel.js draws helper frames on [data-pt]. -#}
+{% macro pocket_tank_widget(w) -%}
+<div class="w-pocket-tank{% if w.edge %} w-pocket-tank-full{% endif %}" data-pt-tank>
+  <canvas width="800" height="480" data-pt></canvas>
+  <p class="pt-off" data-pt-off hidden>Pocket Tank is starting…</p>
+</div>
+{%- endmacro %}
+
 {#- Full-page Pixel World (F19): live town; panel.js mounts StonePiWorld on [data-pw-town]. -#}
 {% macro pixelworld_widget(w) -%}
 <div class="w-pixelworld{% if w.edge %} w-pixelworld-full{% endif %}" data-pw-town>
@@ -334,6 +342,7 @@
 {% elif w.kind == "radio" %}{{ radio_widget(w) }}
 {% elif w.kind == "audio" %}{{ audio_widget(w) }}
 {% elif w.kind == "pixelworld" %}{{ pixelworld_widget(w) }}
+{% elif w.kind == "pocket_tank" %}{{ pocket_tank_widget(w) }}
 {% elif w.kind == "seasons" %}{{ seasons_widget(w) }}
 {% elif w.kind == "music_skin" %}{{ music_skin_widget(w) }}
 {% elif w.kind == "radio_np" %}{{ radio_np_widget(w) }}

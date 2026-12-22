@@ -103,7 +103,7 @@ def alerts_overview(user, cookies: dict[str, str]) -> dict[str, Any]:
     steps = {
         "connect": enabled,
         "choose": approved > 0,
-        "phone": bool(sub and sub.get("enabled") and sub.get("topic")),
+        "phone": bool(sub and sub.get("enabled") and stonepi_notify.topic_ready(sub, str(ntfy.get("server") or ""))),
     }
     # Who can use alerts is a choice, not a setup step: shown with a "?" and not counted.
     return {
@@ -113,6 +113,10 @@ def alerts_overview(user, cookies: dict[str, str]) -> dict[str, Any]:
         "household_topic": str(ntfy.get("household_topic") or ""),
         "default_priority": ntfy.get("default_priority") or 3,
         "token_set": bool(stonepi_notify.vault_ntfy_token()),
+        "auth": ntfy.get("auth") or "token",
+        "username": str(ntfy.get("username") or ""),
+        "password_set": bool(stonepi_notify.vault_ntfy_password()),
+        "topic_prefix": stonepi_notify.TOPIC_PREFIX,
         "approved": approved,
         "total": len(EVENT_CATALOG),
         "needs_review": needs_review,
@@ -202,6 +206,52 @@ async def _form(request: Request, path: str, active: str):
     return user, form, None
 
 
+def _signin(form, ntfy: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str], str]:
+    """Sign-in fields from a form: ``(destination updates, new secrets, error)``.
+
+    A blank password or token keeps the saved one. ``secrets`` holds only what was typed.
+    """
+    import stonepi_notify
+
+    auth = str(form.get("auth") or ntfy.get("auth") or "token")
+    if auth not in stonepi_notify.NTFY_AUTH_METHODS:
+        auth = "token"
+    username = str(form.get("username") or "").strip()[:64]
+    password = str(form.get("password") or "")
+    token = str(form.get("token") or "").strip()
+    secrets: dict[str, str] = {}
+    if auth == "password":
+        if not username:
+            return {}, {}, "Enter the username StonePi signs in to ntfy with."
+        if not password and not stonepi_notify.vault_ntfy_password():
+            return {}, {}, "Enter the password for that ntfy account."
+        if password:
+            secrets["STONEPI_NTFY_PASSWORD"] = password
+    elif token:
+        secrets["STONEPI_NTFY_TOKEN"] = token
+    updates = {"auth": auth}
+    if auth == "password":
+        updates["username"] = username
+    return updates, secrets, ""
+
+
+def _check(server: str, updates: dict[str, Any], secrets: dict[str, str]) -> dict[str, Any]:
+    """Send the connection check with the sign-in as it will be saved."""
+    import stonepi_notify
+
+    return stonepi_notify.check_ntfy(
+        server,
+        auth=updates.get("auth") or "token",
+        token=secrets.get("STONEPI_NTFY_TOKEN"),
+        username=updates.get("username"),
+        password=secrets.get("STONEPI_NTFY_PASSWORD"),
+    )
+
+
+def _save_secrets(secrets: dict[str, str]) -> bool:
+    return all(_save_secret(key, value) for key, value in secrets.items())
+
+
 @router.post("/alerts/connect")
 async def alerts_connect(request: Request):
     import stonepi_notify
@@ -210,14 +260,25 @@ async def alerts_connect(request: Request):
     if bail is not None:
         return bail
     own = str(form.get("server_choice") or "ntfysh") == "own"
-    server = str(form.get("server") or "").strip() if own else NTFY_SH
-    if own and not server.startswith(("https://", "http://")):
+    if not own:
+        stonepi_notify.save_destinations({"ntfy": {"enabled": True, "server": NTFY_SH}})
+        return _back(msg="Phone alerts are on. Next, choose which alerts are allowed.", anchor="choose")
+    server = str(form.get("server") or "").strip().rstrip("/")
+    if not server.startswith(("https://", "http://")):
         return _back(err="Enter your ntfy server address, e.g. https://ntfy.example.com.")
-    token = str(form.get("token") or "").strip()
-    if own and token and not _save_token(token):
-        return _back(err=TOKEN_NOT_SAVED)
-    stonepi_notify.save_destinations({"ntfy": {"enabled": True, "server": server}})
-    return _back(msg="Phone alerts are on. Next, choose which alerts are allowed.", anchor="choose")
+    ntfy = stonepi_notify.load_destinations().get("ntfy") or {}
+    updates, secrets, problem = _signin(form, ntfy)
+    if problem:
+        return _back(err=problem)
+    result = _check(server, updates, secrets)
+    if not result.get("ok"):
+        # Keep the address and username for the next try; passwords are never kept unchecked.
+        stonepi_notify.save_destinations({"ntfy": {"server": server, **updates}})
+        return _back(err=f"Not turned on: {result.get('message')}")
+    if not _save_secrets(secrets):
+        return _back(err=SECRET_NOT_SAVED)
+    stonepi_notify.save_destinations({"ntfy": {"enabled": True, "server": server, **updates}})
+    return _back(msg=f"Connected to {server}. Next, choose which alerts are allowed.", anchor="choose")
 
 
 @router.post("/alerts/connection")
@@ -230,13 +291,22 @@ async def alerts_connection(request: Request):
     if str(form.get("action") or "") == "off":
         stonepi_notify.save_destinations({"ntfy": {"enabled": False}})
         return _back(msg="Phone alerts are off for the household.")
-    token = str(form.get("token") or "").strip()
-    if token and not _save_token(token):
-        return _back(err=TOKEN_NOT_SAVED, anchor="advanced")
+    server = str(form.get("server") or NTFY_SH).strip().rstrip("/") or NTFY_SH
+    ntfy = stonepi_notify.load_destinations().get("ntfy") or {}
+    updates, secrets, problem = _signin(form, ntfy)
+    if problem:
+        return _back(err=problem, anchor="advanced")
+    if stonepi_notify.is_own_server(server):
+        result = _check(server, updates, secrets)
+        if not result.get("ok"):
+            return _back(err=f"Not saved: {result.get('message')}", anchor="advanced")
+    if not _save_secrets(secrets):
+        return _back(err=SECRET_NOT_SAVED, anchor="advanced")
     stonepi_notify.save_destinations(
         {
             "ntfy": {
-                "server": str(form.get("server") or NTFY_SH).strip() or NTFY_SH,
+                "server": server,
+                **updates,
                 "household_topic": str(form.get("household_topic") or "").strip(),
                 "default_priority": str(form.get("default_priority") or "3"),
             }
@@ -246,19 +316,24 @@ async def alerts_connection(request: Request):
     return _back(msg="Saved.", anchor="advanced")
 
 
-TOKEN_NOT_SAVED = "The ntfy access token could not be saved to the Vault; check the Vault in Dashboard → Settings."
+SECRET_NOT_SAVED = "The ntfy sign-in could not be saved to the Vault; check the Vault in Dashboard → Settings."
+TOKEN_NOT_SAVED = SECRET_NOT_SAVED
 
 
-def _save_token(token: str) -> bool:
-    """Store the ntfy token in the Vault. False (and logged) if it could not be written."""
+def _save_secret(key: str, value: str) -> bool:
+    """Store an ntfy secret in the Vault. False (and logged) if it could not be written."""
     try:
         from stonepi_vault import set_secret
 
-        set_secret("STONEPI_NTFY_TOKEN", token)
+        set_secret(key, value)
         return True
     except Exception:  # noqa: BLE001
-        logger.warning("could not save STONEPI_NTFY_TOKEN to the vault", exc_info=True)
+        logger.warning("could not save %s to the vault", key, exc_info=True)
         return False
+
+
+def _save_token(token: str) -> bool:
+    return _save_secret("STONEPI_NTFY_TOKEN", token)
 
 
 @router.post("/alerts/approvals")
@@ -329,8 +404,9 @@ async def alerts_test(request: Request):
     if bail is not None:
         return bail
     sub = stonepi_notify.get_subscription(getattr(user, "user_id", "")) if user else None
-    household = str((stonepi_notify.load_destinations().get("ntfy") or {}).get("household_topic") or "")
-    if sub and sub.get("enabled") and sub.get("topic"):
+    cfg = stonepi_notify.load_destinations().get("ntfy") or {}
+    household = str(cfg.get("household_topic") or "")
+    if sub and sub.get("enabled") and stonepi_notify.topic_ready(sub, str(cfg.get("server") or "")):
         topic, where = sub["topic"], "your phone"
     elif household:
         topic, where = household, "the household channel"
@@ -341,7 +417,7 @@ async def alerts_test(request: Request):
         source="notify", event_id="notify.test", topic=topic,
     )
     if not result.get("ok"):
-        return _back(err=f"Test failed: {str(result.get('message') or '')[:120]}")
+        return _back(err=f"Test failed: {stonepi_notify.explain_failure(result, cfg=cfg)[:200]}")
     return _back(msg=f"Test sent to {where}.")
 
 

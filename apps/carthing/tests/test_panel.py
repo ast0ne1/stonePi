@@ -225,6 +225,8 @@ def test_open_audio_action_and_screen(env):
     assert "open:audio" in carthing.ACTION_IDS
     assert "open:audio" in carthing.ADDED_ACTIONS
     assert any(a["id"] == "open:audio" and a["label"] == "Open Audio" for a in carthing.ACTIONS)
+    assert "open:pocket_tank" in carthing.ACTION_IDS
+    assert "open:pocket_tank" in carthing.ADDED_ACTIONS
     client, panel, _ = env
     client.cookies.set(routes.TOKEN_COOKIE, TOKEN)
     body = client.get("/v/audio").text
@@ -597,7 +599,7 @@ def test_panel_js_keeps_the_strip_away_on_now_playing():
     # Taps and dial turns bring an auto-hidden strip back, except on Now Playing, the full-screen
     # Radio player (screen or full-page widget), full web pages and Pixel World.
     js = (Path(routes.__file__).parent / "static" / "js" / "panel.js").read_text(encoding="utf-8")
-    assert """if (view.querySelector('[data-screen="music"], [data-np-full], .lay-web, .lay-pixelworld, [data-radio-screen], .lay-radio, .lay-np')) return;""" in js
+    assert """if (view.querySelector('[data-screen="music"], [data-np-full], .lay-web, .lay-pixelworld, .lay-pocket_tank, [data-screen="pocket_tank"], [data-radio-screen], .lay-radio, .lay-np')) return;""" in js
     # onInput, the IR remote's remoteInput and pointerdown; load and wake still call showStrip
     assert js.count("stripOnInput();") == 3
 

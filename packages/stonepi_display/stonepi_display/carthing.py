@@ -65,7 +65,7 @@ INPUTS: tuple[dict[str, str], ...] = (
 INPUT_IDS = tuple(i["id"] for i in INPUTS)
 
 # Lightweight views on the panel. ``source`` = app whose /api/display?items=N feeds it.
-MINI_APPS: tuple[dict[str, str], ...] = (
+MINI_APPS: tuple[dict[str, Any], ...] = (
     {"id": "system", "label": "System", "source": "notify"},
     {"id": "sportguide", "label": "SportGuide", "source": "sportguide"},
     {"id": "eventtrakr", "label": "EventTrakr", "source": "eventtrakr"},
@@ -75,6 +75,8 @@ MINI_APPS: tuple[dict[str, str], ...] = (
     {"id": "music", "label": "Music", "source": "spotify"},
     # Digital radio via apps/radio → Odio (loopback). Widget themes in config.radio.
     {"id": "radio", "label": "Radio", "source": "radio"},
+    # Pocket Tank (F32): live household aquarium, no /api/display feed. Full page only.
+    {"id": "pocket_tank", "label": "Pocket Tank", "source": "", "sizes": ["full"]},
 )
 MINI_APP_IDS = tuple(a["id"] for a in MINI_APPS)
 
@@ -189,6 +191,7 @@ ADDED_ACTIONS = frozenset(
         "open:music",
         "open:radio",
         "open:audio",
+        "open:pocket_tank",
         *MUSIC_ACTION_IDS,
         *RADIO_ACTION_IDS,
     }
@@ -224,6 +227,7 @@ SAVER_STYLES: tuple[dict[str, str], ...] = (
     {"id": "clock", "label": "Clock", "group": "info"},
     {"id": "web", "label": "Web page", "group": "info"},
     {"id": "pixelworld", "label": "Pixel World", "group": "info"},
+    {"id": "pocket_tank", "label": "Pocket Tank", "group": "info"},
     {"id": "logo", "label": "Bouncing logo", "group": "classic"},
     {"id": "matrix", "label": "Matrix", "group": "classic"},
     {"id": "pipes", "label": "3D Pipes", "group": "win98"},
@@ -324,6 +328,7 @@ SAVER_DEFAULTS: dict[str, dict[str, Any]] = {
     # A snapshot of one of Notify's Web pages (F14), refreshed every refresh_min while it shows.
     "web": {"page_id": "", "refresh_min": 2, "time": False},
     "pixelworld": {"time": False, "title": False},
+    "pocket_tank": {"time": False},
     "starfield": {"speed": "normal", "density": "normal", "color": False, "time": False},
     "mystify": {"speed": "normal", "shapes": 2, "trail": "normal", "time": False},
     "flowerbox": {"speed": "normal", "colors": "checker", "time": False},
@@ -810,7 +815,7 @@ def _normalize_widget(item: Any) -> dict[str, str] | None:
         return {"id": wid, "size": "full"}
     if wid not in WIDGET_IDS:
         return None
-    if wid in ("audio", "pixelworld", "seasons"):
+    if wid in ("audio", "pixelworld", "pocket_tank", "seasons"):
         return {"id": wid, "size": "full"}
     return {"id": wid, "size": size if size in WIDGET_SIZE_IDS else "small"}
 

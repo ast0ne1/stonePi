@@ -3,6 +3,31 @@
 ## Unreleased
 
 ### Added
+- **Car Thing Idle → Pocket Tank** (F32): screensaver style with optional Show time. Full-page widget and **Open Pocket Tank** come from the `stonepi_display` catalog. Preview can watch the live tank; touch and sleep commands go through the panel proxy as JSON.
+- **Phone alerts → your own ntfy server:** sign in with a **username and password** or an
+  **access token** (Vault: `STONEPI_NTFY_PASSWORD`, `STONEPI_NTFY_TOKEN`). Turning on and saving
+  under Advanced first send one silent check to `stonepi-check`; a refused sign-in (401), missing
+  write access (403) or unreachable server is explained and nothing is saved. The page shows the
+  access rule StonePi's account needs (`ntfy access <user> 'stonepi-*' write-only`).
+- **`/api/me/subscription` takes a `topic`** on your own server: `stonepi-` plus letters, numbers,
+  `-` and `_` (64 characters in all), not someone else's, and checked by sending to it before it's
+  kept. **New topic** (random) stays for ntfy.sh only. Subscriptions remember the server their topic
+  was set up on; a topic from another server isn't used and the person is asked to pick again.
+
+### Changed
+- **Car Thing → Idle, reworked:** grouped by what you want the panel to do. Times are plain choices
+  ("After 1 minute", or **Custom…** for exact seconds); everything about the screensaver sits together;
+  **Separate screensaver clock**, **Season's Greetings**, **Quiet hours** and **Turn pages by themselves**
+  each have a small switch and show their settings only while on. Settings that don't apply are hidden
+  (time position without Show time, for example). While a page has the Season's Greetings widget its
+  switch stays on, with a separate **Show it on the screensaver too**.
+
+### Fixed
+- **Turn phone alerts off** asks before it does it, as intended (B20).
+- **Car Thing buttons that ask first** (B19): **Re-pair**, **Disconnect Spotify**, and **Delete** and
+  **Restore** for configs answered "Unknown action." and did nothing. The confirm sheet (and the
+  "Leave without saving?" one) now sends the button that was pressed.
+- **Open in ntfy app** for a plain-`http://` server adds `?secure=false`, so the app doesn't try https.
 - **Network backup failed** (`system.network_backup_failed`) is approved by default on new installs;
   **Network backup sent** is in the catalog, off until approved. Existing installs: approve them
   under Notify's alert approvals.

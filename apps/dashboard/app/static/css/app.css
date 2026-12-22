@@ -2857,6 +2857,10 @@ html[data-view-home="icons"] .launcher-form.is-editing .launcher-icon { width: 3
   line-height: 0;
 }
 .alerts-qr svg { width: 100%; height: auto; display: block; }
+.alerts-topic { display: grid; gap: 6px; }
+.alerts-topic-field { display: flex; align-items: stretch; max-width: 420px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--paper); }
+.alerts-topic-prefix { display: flex; align-items: center; padding: 0 10px; font-family: var(--font-mono); color: var(--muted); background: var(--wash); border-right: 1px solid var(--line); }
+.alerts-topic-field input { flex: 1; min-width: 0; border: 0; border-radius: 0; font-family: var(--font-mono); }
 .alerts-link code {
   display: inline-block;
   margin-top: 4px;

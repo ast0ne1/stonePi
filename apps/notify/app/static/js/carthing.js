@@ -90,6 +90,7 @@
       useBtn.title = dirty ? "Save first" : "Put this config on the Car Thing";
     }
     refreshSummaries();
+    renderOptions();
     pushDraft();
   };
   root.querySelector("[data-ct-save]").addEventListener("click", async () => {
@@ -162,12 +163,12 @@
     root.querySelectorAll("[data-ct-saver-pane]").forEach((el) => {
       el.hidden = !el.dataset.ctSaverPane.split(" ").includes(style);
     });
-    // Season's Greetings places its time the same way, whatever the style.
+    // Where the time sits: only when this style, or Season's Greetings, shows it (Matrix has its own).
     const ss = config.idle.saver.seasons || {};
-    if (ss.on && ss.time) root.querySelector("[data-ct-saver-time]").hidden = false;
+    const styleTime = style !== "matrix" && !!(config.idle.saver[style] || {}).time;
+    root.querySelector("[data-ct-saver-time]").hidden = !(styleTime || (ss.on && ss.time));
     // Screensaver clock (U13): its own face and colours only while it's set apart.
     const separate = !!config.clock.saver.separate;
-    root.querySelector("[data-ct-saver-clock]").hidden = !separate;
     // What the current screensaver style shows of this clock, so the preview never looks wrong.
     const note = root.querySelector("[data-ct-saver-clock-note]");
     const styleName = (cat.saver_styles.find((s) => s.id === style) || { label: style }).label;
@@ -177,8 +178,63 @@
     note.textContent = text;
     note.hidden = !text;
     root.querySelector("[data-ct-face-hint]").textContent = separate
-      ? "For the Clock and Clock & weather widgets only: the screensaver has its own face and colours (Idle → Screensaver clock)."
+      ? "For the Clock and Clock & weather widgets only: the screensaver has its own face and colours (Idle → Separate screensaver clock)."
       : "For the Clock and Clock & weather widgets and the screensaver's clock (the Clock style, and Show time on the others).";
+  };
+
+  // ── Idle sections with a switch: their settings show only while it's on ──
+  const optShown = {
+    quiet: () => !!config.idle.quiet_hours.enabled,
+    turning: () => config.rotation.every_s > 0,
+    // On for the screensaver, or because a page has the widget (it uses the same settings).
+    seasons: () => !!config.idle.saver.seasons.on || seasonsWidget(),
+    clock: () => !!config.clock.saver.separate,
+  };
+  const seasonsWidget = () => config.pages.some((p) => p.widgets.some((w) => w.id === "seasons"));
+  // With the widget on a page the switch stays on; the screensaver then has its own checkbox.
+  const seasonsSwitch = root.querySelector("[data-ct-seasons-switch]");
+  const seasonsOn = root.querySelector('[data-bind="idle.saver.seasons.on"]');
+  seasonsSwitch.addEventListener("change", () => {
+    seasonsOn.checked = seasonsSwitch.checked;
+    seasonsOn.dispatchEvent(new Event("change"));
+  });
+  // Times as a list of the usual choices; Custom… opens the exact seconds.
+  const durations = [...root.querySelectorAll("[data-ct-duration]")];
+  const customOpen = new Set();
+  durations.forEach((sel) =>
+    sel.addEventListener("change", () => {
+      const input = sel.closest(".ct-duration").querySelector("input");
+      if (sel.value === "custom") {
+        customOpen.add(sel);
+        renderOptions();
+        input.focus();
+        return;
+      }
+      customOpen.delete(sel);
+      input.value = sel.value;
+      input.dispatchEvent(new Event("change"));
+    }),
+  );
+  const renderOptions = () => {
+    seasonsSwitch.checked = optShown.seasons();
+    seasonsSwitch.disabled = seasonsWidget();
+    root.querySelectorAll("[data-ct-opt]").forEach((el) => {
+      const shown = optShown[el.dataset.ctOpt]();
+      root.querySelector(`#ct-opt-${el.dataset.ctOpt}`).hidden = !shown;
+      el.setAttribute("aria-expanded", String(shown));
+    });
+    root.querySelectorAll("[data-ct-seasons-widget]").forEach((el) => (el.hidden = !seasonsWidget()));
+    // data-ct-when="path" (on) or "path=value": a setting that only matters then.
+    root.querySelectorAll("[data-ct-when]").forEach((el) => {
+      const [path, value] = el.dataset.ctWhen.split("=");
+      el.hidden = value === undefined ? !get(path) : String(get(path)) !== value;
+    });
+    durations.forEach((sel) => {
+      const value = String(get(sel.dataset.ctDuration));
+      const custom = customOpen.has(sel) || ![...sel.options].some((o) => o.value === value);
+      sel.value = custom ? "custom" : value;
+      sel.closest(".ct-duration").querySelector(".ct-duration-custom").hidden = !custom;
+    });
   };
 
   // ── simple bindings ──────────────────────────────────────────────────
@@ -1356,6 +1412,8 @@
   const renderAll = () => {
     renderBinds();
     renderSaver();
+    customOpen.clear();
+    renderOptions();
     renderPages();
     renderAllowed();
     renderControls();

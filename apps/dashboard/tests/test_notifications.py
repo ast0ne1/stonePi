@@ -303,3 +303,55 @@ def test_dashboard_bell_opens_overview_panel(env, monkeypatch):
     assert 'data-sp-bell data-sp-app="dashboard"' in html  # a panel, not a link straight to the page
     assert "On for you" in html and "Lamp hit £40" in html
     assert "Switch app" in html and "Log out" in html
+
+
+# -- own ntfy server: each person names their stonepi- topic --------------------------------
+
+NAMED = {
+    "named": True, "prefix": "stonepi-", "suggested": "stonepi-alice", "suggested_suffix": "alice",
+    "max_suffix": 56, "server": "https://ntfy.home.example", "host": "ntfy.home.example", "moved": False,
+}
+
+
+def test_own_server_turn_on_asks_for_topic(env):
+    env["state"] = _state(topics=NAMED)
+    html = env["client"].get("/me/notifications").text
+    assert 'class="alerts-topic-prefix" aria-hidden="true">stonepi-</span>' in html
+    assert 'name="topic" value="alice"' in html
+    assert "https://ntfy.home.example" in html
+
+
+def test_own_server_moved_asks_to_choose_again(env):
+    env["state"] = _state(topics={**NAMED, "moved": True})
+    assert "Choose your topic" in env["client"].get("/me/notifications").text
+
+
+def test_own_server_turn_on_and_change_topic_forward_the_topic(env):
+    response = _post(env, action="on", topic="alice-phone")
+    assert env["calls"][-1] == ("PUT", "/api/me/subscription", {"enabled": True, "topic": "alice-phone"})
+    assert "msg=" in response.headers["location"]
+    _post(env, action="topic", topic="alice-ipad")
+    assert env["calls"][-1] == ("PUT", "/api/me/subscription", {"topic": "alice-ipad"})
+
+
+def test_own_server_enabled_shows_change_topic_not_new_topic(env):
+    named_sub = {**ENABLED["subscription"], "topic": "stonepi-alice", "ready": True}
+    env["state"] = {**ENABLED, "subscription": named_sub, "topics": {**NAMED}}
+    html = env["client"].get("/me/notifications").text
+    assert 'value="topic"' in html and "Change topic" in html
+    assert 'value="rotate"' not in html
+
+
+def test_ntfy_sh_enabled_keeps_new_topic(env):
+    env["state"] = ENABLED
+    html = env["client"].get("/me/notifications").text
+    assert 'value="rotate"' in html and 'value="topic"' not in html
+
+
+def test_moved_but_still_on_asks_for_topic_not_broken_phone_card(env):
+    moved_sub = {**ENABLED["subscription"], "topic": "stonepi-alice-abcdefghijklmnop", "ready": False}
+    env["state"] = {**ENABLED, "subscription": moved_sub, "subscribe": None, "needs_setup": True,
+                    "topics": {**NAMED, "moved": True}}
+    html = env["client"].get("/me/notifications").text
+    assert "Choose your topic" in html
+    assert "Your phone</h2>" not in html and 'class="alerts-qr"' not in html

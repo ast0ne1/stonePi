@@ -1,15 +1,99 @@
 from __future__ import annotations
 
+import base64
 import logging
 from typing import Any
 from urllib.parse import quote
 
 import httpx
 
-from .destinations import DEFAULT_NTFY_SERVER, load_destinations, vault_ntfy_token
+from .destinations import DEFAULT_NTFY_SERVER, load_destinations, vault_ntfy_password, vault_ntfy_token
 from .history import append_history
 
 logger = logging.getLogger("stonepi.notify.ntfy")
+
+# Where the connection check publishes: inside the stonepi- prefix, so the one access
+# rule StonePi's account needs (write to stonepi-*) also covers it. Nobody subscribes.
+CHECK_TOPIC = "stonepi-check"
+
+
+def auth_header(
+    cfg: dict[str, Any],
+    *,
+    token: str | None = None,
+    username: str | None = None,
+    password: str | None = None,
+) -> str | None:
+    """The ``Authorization`` value for this config, or None to send without one.
+
+    ``token``/``username``/``password`` override the saved values (used to check a
+    sign-in before it is saved); None means "use what's saved".
+    """
+    if cfg.get("auth") == "password":
+        user = str(cfg.get("username") or "") if username is None else str(username)
+        secret = vault_ntfy_password() if password is None else str(password)
+        if user and secret:
+            raw = f"{user}:{secret}".encode("utf-8")
+            return "Basic " + base64.b64encode(raw).decode("ascii")
+        return None
+    value = (vault_ntfy_token() if token is None else str(token)).strip()
+    return f"Bearer {value}" if value else None
+
+
+def explain_failure(result: dict[str, Any], *, cfg: dict[str, Any] | None = None) -> str:
+    """A plain sentence for a failed publish (401/403/unreachable), else ntfy's own reply."""
+    status = result.get("status")
+    signin = "username and password" if (cfg or {}).get("auth") == "password" else "access token"
+    if status == 401:
+        return f"The ntfy server refused StonePi's sign-in. Check the {signin}."
+    if status == 403:
+        # ntfy also answers 403 when no sign-in arrived (anonymous on a deny-all server), so don't claim one did.
+        return (
+            "The ntfy server won't let StonePi send to this topic. Check that StonePi's account has "
+            f"write access to stonepi-* and that its {signin} reaches the server (a proxy can drop it)."
+        )
+    if status is None:
+        return f"Couldn't reach the ntfy server: {str(result.get('message') or '')[:160]}"
+    return str(result.get("message") or f"HTTP {status}")[:240]
+
+
+def _post(server: str, topic: str, body: str, headers: dict[str, str]) -> dict[str, Any]:
+    url = f"{server}/{quote(topic, safe='')}"
+    try:
+        with httpx.Client(timeout=httpx.Timeout(8.0, connect=3.0), follow_redirects=True) as client:
+            response = client.post(url, content=body.encode("utf-8"), headers=headers)
+            ok = response.status_code < 400
+            message = "Sent." if ok else (response.text or f"HTTP {response.status_code}")[:240]
+            return {"ok": ok, "message": message, "status": response.status_code}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("ntfy deliver failed: %s", exc)
+        return {"ok": False, "message": str(exc)[:240], "status": None}
+
+
+def check_ntfy(
+    server: str,
+    *,
+    auth: str = "token",
+    token: str | None = None,
+    username: str | None = None,
+    password: str | None = None,
+) -> dict[str, Any]:
+    """Can StonePi send to ``server`` with this sign-in? Sends one silent, uncached message.
+
+    ``{"ok", "message", "status"}``; ``message`` is a plain sentence when it failed.
+    """
+    server = str(server or "").strip().rstrip("/")
+    if not server.startswith(("https://", "http://")):
+        return {"ok": False, "message": "Enter the server address with https:// or http://.", "status": None}
+    cfg = {"auth": auth}
+    headers = {"Title": "StonePi connection check", "Priority": "1", "Cache": "no", "Firebase": "no"}
+    value = auth_header(cfg, token=token, username=username, password=password)
+    if value:
+        headers["Authorization"] = value
+    result = _post(server, CHECK_TOPIC, "StonePi checked that it can send alerts here.", headers)
+    if not result["ok"]:
+        result["message"] = explain_failure(result, cfg=cfg)
+    return result
 
 
 def publish_ntfy(
@@ -40,21 +124,12 @@ def publish_ntfy(
     }
     if tags:
         headers["Tags"] = tags[:120]
-    token = vault_ntfy_token()
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
+    authorization = auth_header(cfg)
+    if authorization:
+        headers["Authorization"] = authorization
     if click_url:
         headers["Click"] = click_url
-    url = f"{server}/{quote(topic, safe='')}"
-    try:
-        with httpx.Client(timeout=httpx.Timeout(8.0, connect=3.0), follow_redirects=True) as client:
-            response = client.post(url, content=(body or title or "").encode("utf-8"), headers=headers)
-            ok = response.status_code < 400
-            message = "Sent." if ok else (response.text or f"HTTP {response.status_code}")[:240]
-            return {"ok": ok, "message": message, "status": response.status_code}
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("ntfy deliver failed: %s", exc)
-        return {"ok": False, "message": str(exc)[:240], "status": None}
+    return _post(server, topic, body or title or "", headers)
 
 
 def deliver_ntfy(

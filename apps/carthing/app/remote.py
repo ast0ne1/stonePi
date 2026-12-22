@@ -244,6 +244,10 @@ class Remote:
         self._push(event)
 
     # ── the panel's queue ─────────────────────────────────────────────────
+    def push(self, event: dict[str, Any]) -> None:
+        """One event for the panel's long poll. The NFC reader uses this as well as the remote."""
+        self._push(event)
+
     def _push(self, event: dict[str, Any]) -> None:
         with self._cond:
             self._seq += 1

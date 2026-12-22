@@ -284,6 +284,7 @@
       paintTime(true);
       npLook(null);
       mountPixelWorld();
+      mountPocketTank();
       if (screenKind() === "restarting") rsWatch();
       var strip = stripWasHidden && view.querySelector("[data-strip-auto]");
       if (strip) strip.classList.add("is-hidden");
@@ -308,7 +309,7 @@
   // there shows it). Bringing it back on pointerdown pushes the page down under the finger,
   // so the first tap on a Radio button landed on whatever moved there instead.
   function stripOnInput() {
-    if (view.querySelector('[data-screen="music"], [data-np-full], .lay-web, .lay-pixelworld, [data-radio-screen], .lay-radio, .lay-np')) return;
+    if (view.querySelector('[data-screen="music"], [data-np-full], .lay-web, .lay-pixelworld, .lay-pocket_tank, [data-screen="pocket_tank"], [data-radio-screen], .lay-radio, .lay-np')) return;
     showStrip();
   }
   // Home = the page you were on; the "home" action goes to page 1.
@@ -341,6 +342,7 @@
     if (id === "music") return load("v/music", false);
     if (id === "radio") return load("v/radio", false);
     if (id === "audio") return load("v/audio", false);
+    if (id === "pocket_tank") return load("v/app/pocket_tank", false);
     return load("v/app/" + id, false);
   }
   // The weather screen (U14): from a widget tap (data-go) or the Open Weather action.
@@ -1242,6 +1244,7 @@
     // Animated screensavers: full rate when bright, half when dimmed or quiet, none when off.
     var dimmed = t.quiet || t.level < Math.round(bright * 100);
     animFps = t.off ? 0 : dimmed ? 15 : 30;
+    tankSleep(!!t.off);
     if (anim) anim.recolor();
     runAnim();
   }
@@ -1988,10 +1991,19 @@
     };
   }
 
+  function pocketTankSaver(el) {
+    mountPocketTank();
+    return {
+      frame: function () {},
+      recolor: svNoop,
+      destroy: function () {}
+    };
+  }
+
   var SAVERS = {
     logo: logoSaver, matrix: matrixSaver, pipes: pipesSaver,
     starfield: starfieldSaver, mystify: mystifySaver, flowerbox: flowerboxSaver, maze: mazeSaver,
-    pixelworld: pixelworldSaver
+    pixelworld: pixelworldSaver, pocket_tank: pocketTankSaver
   };
   function startAnim() {
     stopAnim();
@@ -2007,6 +2019,145 @@
     anim = null;
     clearTimeout(animTimer);
     animTimer = null;
+  }
+
+  // Pocket Tank (F32): helper RGB565 frames on whichever canvas is showing.
+  var tankTimer = null, tankBusy = false, tankAsleep = null, tankDown = false;
+  function tankCanvas() {
+    if (mode === "saver" && saver && !saver.hidden) {
+      var sc = saver.querySelector("[data-pt]");
+      if (sc) return sc;
+    }
+    if (mode === "active") return view.querySelector("[data-pt]");
+    return null;
+  }
+  function tankShowing() { return !!tankCanvas(); }
+  function tankOffEl() {
+    var canvas = tankCanvas();
+    if (!canvas) return null;
+    var root = canvas.parentNode;
+    return root && root.querySelector ? root.querySelector("[data-pt-off]") : null;
+  }
+  function tankSleep(on) {
+    if (tankAsleep === on) return;
+    tankAsleep = on;
+    fetch("tank/sleep", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ asleep: !!on }) }).catch(function () {});
+  }
+  // Keep D / M / U in finger order. Parallel POSTs can land U before D and drop the tap.
+  var tankQ = [], tankSending = false;
+  function tankPump() {
+    if (tankSending || !tankQ.length) return;
+    tankSending = true;
+    var line = tankQ.shift();
+    fetch("tank/touch", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ line: line }) }).then(tankPumpDone, tankPumpDone);
+  }
+  function tankPumpDone() {
+    tankSending = false;
+    tankPump();
+  }
+  function tankSend(line) {
+    // Only the finger's latest place waits, so a drag keeps up over a slow link.
+    if (line.charAt(0) === "M" && tankQ.length && tankQ[tankQ.length - 1].charAt(0) === "M") tankQ.pop();
+    tankQ.push(line);
+    tankPump();
+  }
+  function tankXY(canvas, e) {
+    var r = canvas.getBoundingClientRect();
+    var x = Math.round((e.clientX - r.left) * canvas.width / Math.max(1, r.width));
+    var y = Math.round((e.clientY - r.top) * canvas.height / Math.max(1, r.height));
+    if (x < 0) x = 0; if (y < 0) y = 0;
+    if (x > canvas.width - 1) x = canvas.width - 1;
+    if (y > canvas.height - 1) y = canvas.height - 1;
+    return { x: x, y: y };
+  }
+  // The tank's last picture lives here, not in the canvas: a page drawn again (new feed data,
+  // the screensaver) gets it back at once instead of going black until the next frame.
+  var tankImg = null, tankPx = null, tankSeq = 0, tankDrawn = null;
+  var tankLut = null; // RGB565 -> the canvas's bytes
+  function tankColours() {
+    var lut = new Uint32Array(65536);
+    for (var c = 0; c < 65536; c++) lut[c] = (0xff000000 | ((c & 31) << 19) | (((c >> 5) & 63) << 10) | (((c >> 11) & 31) << 3)) >>> 0;
+    return lut;
+  }
+  // Takes a "PTD1" frame (tankhost.c): the pixels that moved since tankSeq. Returns the first
+  // and last row touched, or null when it isn't one.
+  function tankTake(buf) {
+    var b = new Uint16Array(buf, 0, buf.byteLength >> 1);
+    if (b.length < 6 || b[0] !== 0x5450 || b[1] !== 0x3144) return null;
+    var w = b[2], h = b[3], n = w * h;
+    if (!tankImg || tankImg.width !== w || tankImg.height !== h) {
+      tankImg = document.createElement("canvas").getContext("2d").createImageData(w, h);
+      tankPx = new Uint32Array(tankImg.data.buffer);
+      tankDrawn = null;
+    }
+    if (!tankLut) tankLut = tankColours();
+    var at = 0, first = -1, last = -1, p = 6;
+    while (p + 1 < b.length) {
+      at += b[p]; var count = b[p + 1]; p += 2;
+      if (at + count > n || p + count > b.length) { tankSeq = 0; return null; }
+      if (count) {
+        if (first < 0) first = at;
+        for (var end = at + count; at < end; at++, p++) tankPx[at] = tankLut[b[p]];
+        last = at - 1;
+      }
+    }
+    tankSeq = (b[4] | (b[5] << 16)) >>> 0;
+    return first < 0 ? [0, -1] : [Math.floor(first / w), Math.floor(last / w)];
+  }
+  function tankPaint(rows) {
+    var canvas = tankCanvas();
+    if (!canvas || !tankImg || !tankSeq || canvas.width !== tankImg.width || canvas.height !== tankImg.height) return;
+    if (canvas !== tankDrawn) rows = [0, tankImg.height - 1]; // a new canvas: all of it
+    if (!rows || rows[1] < rows[0]) return;
+    canvas.getContext("2d").putImageData(tankImg, 0, 0, 0, rows[0], tankImg.width, rows[1] - rows[0] + 1);
+    tankDrawn = canvas;
+  }
+  // The rate the panel really gets, once per load, in the Pi's journal.
+  var tankRate = { n: 0, at: 0, bytes: 0 };
+  function tankCount(bytes) {
+    if (tankRate.n < 0) return;
+    var now = Date.now();
+    if (!tankRate.at || now - tankRate.last > 1000) { tankRate.at = now; tankRate.n = 0; tankRate.bytes = 0; } // (a pause: start over)
+    tankRate.last = now;
+    tankRate.n += 1; tankRate.bytes += bytes;
+    if (tankRate.n <= 300) return;
+    report("Pocket Tank: " + (300000 / (now - tankRate.at)).toFixed(1) + " frames a second, " +
+      Math.round(tankRate.bytes / tankRate.n / 102.4) / 10 + " KB each");
+    tankRate.n = -1;
+  }
+  var TANK_MS = 33;
+  function tankTick() {
+    tankTimer = null;
+    if (!tankCanvas() || document.hidden || body.classList.contains("off")) {
+      tankTimer = setTimeout(tankTick, 400);
+      return;
+    }
+    if (tankBusy) { tankTimer = setTimeout(tankTick, 40); return; }
+    tankBusy = true;
+    var asked = Date.now();
+    fetch("tank/frame?since=" + tankSeq, { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+      return r.ok ? r.arrayBuffer() : null;
+    }).then(function (buf) {
+      tankBusy = false;
+      var rows = buf ? tankTake(buf) : null, off = tankOffEl();
+      if (rows) { tankPaint(rows); tankCount(buf.byteLength); }
+      if (off) {
+        off.hidden = !!rows;
+        if (!rows) off.textContent = "Pocket Tank is starting…";
+      }
+      tankTimer = setTimeout(tankTick, rows ? Math.max(0, TANK_MS - (Date.now() - asked)) : 400);
+    }).catch(function () {
+      tankBusy = false;
+      var off = tankOffEl();
+      if (off) { off.hidden = false; off.textContent = "Pocket Tank unavailable"; }
+      tankTimer = setTimeout(tankTick, 800);
+    });
+  }
+  function mountPocketTank() {
+    tankPaint(null);
+    if (!tankTimer && !tankBusy) tankTick();
   }
 
   // Full-page Pixel World widget: own RAF loop while the page is on screen.
@@ -2067,6 +2218,7 @@
       paintTime(true);
       npLook(null);
       startAnim();
+      mountPocketTank();
       applyLevel(true);
     }).catch(function () {});
   }
@@ -2098,6 +2250,7 @@
       paintBars();
       npLook(null);
       startAnim();
+      mountPocketTank();
       applyLevel(true);
     }).catch(function () {});
   }
@@ -2108,6 +2261,7 @@
     saver.hidden = true;
     view.hidden = false;
     if (pageTown) pageTown.start();
+    mountPocketTank();
     paintTime(true);
     showStrip();
     applyLevel(true);
@@ -2170,8 +2324,23 @@
     npTouched();
     perform(action);
   }
+  // A playlist or album tag: wake, show Spotify, then refresh once playback has started.
+  // A full-page Music widget is already that player, so it stays put.
+  function openMusic() {
+    if (!allowed("open:music")) return;
+    lastInput = Date.now();
+    if (mode !== "active") wake();
+    npTouched();
+    if (screenKind() === "music" || view.querySelector("[data-np-full]")) { npSoon(400); return; }
+    openApp("music");
+  }
   function remoteDone(ev) {
     if (mode !== "active") return;
+    if (ev.done === "nfc") {
+      if (!ev.ok && ev.message) toast(ev.message);
+      npSoon(700);
+      return;
+    }
     if (!ev.ok) { toast(ev.message || "That didn’t work."); return; }
     if (ev.done.indexOf("music:") === 0) {
       if (ev.message) toast(ev.message);
@@ -2197,7 +2366,8 @@
         remoteBackoff = 0;
         if (!first) {
           (res.events || []).forEach(function (ev) {
-            if (ev.input) remoteInput(ev.input);
+            if (ev.open === "music") openMusic();
+            else if (ev.input) remoteInput(ev.input);
             else if (ev.done) remoteDone(ev);
           });
         }
@@ -2215,6 +2385,15 @@
   var touch = null;
   document.addEventListener("pointerdown", function (e) {
     touch = { x: e.clientX, y: e.clientY, t: Date.now(), target: e.target };
+    var canvas = tankCanvas();
+    if (canvas && (e.target === canvas || (e.target.closest && e.target.closest("[data-pt], [data-pt-tank]")))) {
+      var p = tankXY(canvas, e);
+      touch.tank = true;
+      tankDown = true;
+      lastInput = Date.now();
+      tankSend("D " + p.x + " " + p.y);
+      return;
+    }
     touch.seek = mode === "active" && e.target.closest ? e.target.closest("[data-np-seek]") : null;
     if (touch.seek) {
       var np = touch.seek.closest(".np2");
@@ -2224,17 +2403,36 @@
     if (mode === "active") stripOnInput();
   });
   document.addEventListener("pointermove", function (e) {
+    if (touch && touch.tank) {
+      var canvas = tankCanvas();
+      if (canvas) {
+        var p = tankXY(canvas, e);
+        tankSend("M " + p.x + " " + p.y);
+      }
+      return;
+    }
     if (touch && touch.seek) seekPreview(touch.seek, e.clientX);
   });
   // The browser took the gesture over (native scroll in a list): not a tap or a swipe.
   document.addEventListener("pointercancel", function () {
+    if (touch && touch.tank) tankSend("U 0 0");
+    tankDown = false;
     touch = null;
     lastInput = Date.now();
   });
   document.addEventListener("pointerup", function (e) {
     if (!touch) return;
     var dx = e.clientX - touch.x, dy = e.clientY - touch.y, dt = Date.now() - touch.t, start = touch.target;
+    var tended = !!(touch && touch.tank);
     touch = null;
+    if (tended) {
+      var canvas = tankCanvas();
+      var p = canvas ? tankXY(canvas, e) : { x: 0, y: 0 };
+      tankSend("U " + p.x + " " + p.y);
+      tankDown = false;
+      lastInput = Date.now();
+      return;
+    }
     if (mode !== "active") { lastInput = Date.now(); wake(); return; }
     if (seekRelease(start, e)) return;
     var ax = Math.abs(dx), ay = Math.abs(dy);
@@ -2390,7 +2588,7 @@
       else load(current, false, focusIndex, true);
     }
   }
-  var frev = "";
+  var frev = "", assets = "";
   function tick() {
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
@@ -2404,6 +2602,8 @@
       clockOffset = t.now_ms - Date.now();
       tzMin = t.tz_min;
       if (t.rev && t.rev !== cfg.rev) { location.reload(); return; }
+      if (assets && t.assets && t.assets !== assets) { location.reload(); return; } // StonePi was updated
+      assets = t.assets || assets;
       if (backlight !== !!t.backlight) { backlight = !!t.backlight; applyLevel(true); }
       if (frev && t.frev !== frev) {
         if (mode === "saver") refreshSaver();
@@ -2476,6 +2676,7 @@
   setFocus(0);
   paintTime(true);
   mountPixelWorld(); // first page is in the shell, not through load()
+  mountPocketTank();
   showStrip(); // the first page comes with the shell, not through load()
   applyLevel(true);
   tick();

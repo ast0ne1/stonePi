@@ -7,8 +7,10 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import ROOT_DIR
 from app.connector import connector
+from app.nfc import reader as nfc_reader
 from app.remote import remote
 from app.routes import router
+from app import tank
 
 # Without this the connector's INFO lines (connected / showing the panel / disconnected)
 # never reach the journal, which left device drop-outs with no trail.
@@ -22,9 +24,13 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 async def lifespan(_app: FastAPI):
     connector.start()
     remote.start()  # IR receiver (F24), Linux only
+    nfc_reader.start()  # PN532 Spotify tags, Linux only
+    tank.start()  # Pocket Tank helper (F32)
     try:
         yield
     finally:
+        tank.stop()
+        nfc_reader.stop()
         remote.stop()
         # Service stop (or Notify switching the panel off): hand the device its own web app back.
         connector.stop()

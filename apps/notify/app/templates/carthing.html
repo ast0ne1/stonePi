@@ -179,33 +179,22 @@
 
       {# ── Idle: when the screensaver starts, quiet hours, turning pages, the screensaver ── #}
       <div class="ct-pane stack" data-ct-pane="idle" hidden>
-        <div class="ct-grid">
-          <label>Screensaver after (seconds, 0 = only in quiet hours)<input type="number" min="0" max="3600" data-bind="idle.screensaver_after_s" /></label>
-          <label>Then dim after (seconds, 0 = never)<input type="number" min="0" max="21600" data-bind="idle.dim_after_s" /></label>
-          <label>Dim brightness <span class="muted" data-ct-out="idle.dim_level"></span><input type="range" min="5" max="100" data-bind="idle.dim_level" /></label>
-        </div>
         <fieldset class="stack">
-          <legend>Quiet hours</legend>
-          <label class="check"><input type="checkbox" data-bind="idle.quiet_hours.enabled" /><span>Use quiet hours</span></label>
+          <legend>When nobody's using it</legend>
           <div class="ct-grid">
-            <label>From<input type="time" data-bind="idle.quiet_hours.from" /></label>
-            <label>To<input type="time" data-bind="idle.quiet_hours.to" /></label>
-            <label>Screen<select data-bind="idle.quiet_hours.mode"><option value="dim">Dim</option><option value="off">Off</option></select></label>
-            <label>Quiet brightness <span class="muted" data-ct-out="idle.quiet_hours.level"></span><input type="range" min="1" max="100" data-bind="idle.quiet_hours.level" /></label>
+            <div class="ct-duration">
+              <label>Start the screensaver<select data-ct-duration="idle.screensaver_after_s"><option value="0">Never, except in quiet hours</option><option value="30">After 30 seconds</option><option value="60">After 1 minute</option><option value="120">After 2 minutes</option><option value="300">After 5 minutes</option><option value="600">After 10 minutes</option><option value="1800">After 30 minutes</option><option value="3600">After 1 hour</option><option value="custom">Custom…</option></select></label>
+              <label class="ct-duration-custom" hidden>Seconds<input type="number" min="0" max="3600" data-bind="idle.screensaver_after_s" /></label>
+            </div>
+            <div class="ct-duration">
+              <label>Then dim the screen<select data-ct-duration="idle.dim_after_s"><option value="0">Never</option><option value="60">1 minute later</option><option value="300">5 minutes later</option><option value="600">10 minutes later</option><option value="1800">30 minutes later</option><option value="3600">1 hour later</option><option value="7200">2 hours later</option><option value="21600">6 hours later</option><option value="custom">Custom…</option></select></label>
+              <label class="ct-duration-custom" hidden>Seconds<input type="number" min="0" max="21600" data-bind="idle.dim_after_s" /></label>
+            </div>
+            <label><span>Dim to <span class="muted" data-ct-out="idle.dim_level"></span></span><input type="range" min="5" max="100" data-bind="idle.dim_level" /></label>
           </div>
         </fieldset>
-        <fieldset class="stack" id="ct-turning">
-          <legend>Turning pages</legend>
-          <label class="check"><input type="checkbox" data-ct-rotate-on /><span>Turn pages by themselves</span></label>
-          <div class="ct-grid">
-            <label>Every (seconds)<input type="number" min="5" max="3600" data-ct-rotate-every /></label>
-            <label>Resume after (seconds untouched)<input type="number" min="5" max="3600" data-bind="rotation.resume_after_s" /></label>
-          </div>
-          <p class="hint">Turning pauses while someone uses the panel and resumes after that long untouched (an open mini-app closes back to its page). The screensaver and quiet hours still come first; for an always-on dashboard, set the screensaver above to 0. Map <em>Next page</em>, <em>Previous page</em> or <em>Go to page N</em> under Buttons; the dots on the panel can be tapped too.</p>
-          <div class="row-actions"><button type="button" class="btn btn-ghost" data-ct-rotate-try aria-pressed="false">Try turning in the preview</button></div>
-        </fieldset>
         <fieldset class="stack">
-          <legend>Screensaver style</legend>
+          <legend>Screensaver</legend>
           <label class="ct-saver-pick">Style
             <select data-bind="idle.saver.style">
               {% for g in cat.saver_groups %}
@@ -215,62 +204,102 @@
               {% endfor %}
             </select>
           </label>
-          <p class="hint" data-ct-saver-pane="clock">The face and its colours are under Look → Clock, unless the screensaver clock below has its own.</p>
-          <div class="ct-grid" data-ct-saver-pane="logo">
-            <label class="check"><input type="checkbox" data-bind="idle.saver.logo.recolor" /><span>Change colour on bounce</span></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.logo.corner" /><span>Corner celebration</span></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.logo.time" /><span>Show time</span></label>
-            <label>Speed<select data-bind="idle.saver.logo.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+          <div class="stack" data-ct-saver-pane="logo">
+            <div class="ct-grid">
+              <label>Speed<select data-bind="idle.saver.logo.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.logo.recolor" /><span>Change colour on bounce</span></label>
+              <label class="check"><input type="checkbox" data-bind="idle.saver.logo.corner" /><span>Corner celebration</span></label>
+              <label class="check"><input type="checkbox" data-bind="idle.saver.logo.time" /><span>Show time</span></label>
+            </div>
           </div>
-          <div class="ct-grid" data-ct-saver-pane="matrix">
-            <label>Colour<input type="color" data-bind="idle.saver.matrix.color" /></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.matrix.time" /><span>Show time</span></label>
-            <label>Speed<select data-bind="idle.saver.matrix.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
-            <label>Density<select data-bind="idle.saver.matrix.density">{% for v in cat.saver_densities %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
-            <label>Time position<select data-bind="idle.saver.matrix.time_pos">{% for p in cat.time_positions %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select></label>
-            <label>Time size<select data-bind="idle.saver.matrix.time_size">{% for s in cat.time_sizes %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}</select></label>
+          <div class="stack" data-ct-saver-pane="pipes">
+            <div class="ct-grid">
+              <label>Corners<select data-bind="idle.saver.pipes.joints">{% for j in cat.saver_joints %}<option value="{{ j.id }}">{{ j.label }}</option>{% endfor %}</select></label>
+              <label>Speed<select data-bind="idle.saver.pipes.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.pipes.time" /><span>Show time</span></label>
+            </div>
           </div>
-          <div class="ct-grid" data-ct-saver-pane="pipes">
-            <label>Corners<select data-bind="idle.saver.pipes.joints">{% for j in cat.saver_joints %}<option value="{{ j.id }}">{{ j.label }}</option>{% endfor %}</select></label>
-            <label>Speed<select data-bind="idle.saver.pipes.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.pipes.time" /><span>Show time</span></label>
+          <div class="stack" data-ct-saver-pane="starfield">
+            <div class="ct-grid">
+              <label>Speed<select data-bind="idle.saver.starfield.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+              <label>Stars<select data-bind="idle.saver.starfield.density">{% for v in cat.saver_densities %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.starfield.color" /><span>Coloured stars</span></label>
+              <label class="check"><input type="checkbox" data-bind="idle.saver.starfield.time" /><span>Show time</span></label>
+            </div>
           </div>
-          <div class="ct-grid" data-ct-saver-pane="starfield">
-            <label>Speed<select data-bind="idle.saver.starfield.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
-            <label>Stars<select data-bind="idle.saver.starfield.density">{% for v in cat.saver_densities %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.starfield.color" /><span>Coloured stars</span></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.starfield.time" /><span>Show time</span></label>
+          <div class="stack" data-ct-saver-pane="mystify">
+            <div class="ct-grid">
+              <label>Shapes<select data-bind="idle.saver.mystify.shapes" data-bind-number><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+              <label>Trail<select data-bind="idle.saver.mystify.trail">{% for v in cat.saver_trails %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+              <label>Speed<select data-bind="idle.saver.mystify.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.mystify.time" /><span>Show time</span></label>
+            </div>
           </div>
-          <div class="ct-grid" data-ct-saver-pane="mystify">
-            <label>Shapes<select data-bind="idle.saver.mystify.shapes" data-bind-number><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
-            <label>Trail<select data-bind="idle.saver.mystify.trail">{% for v in cat.saver_trails %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
-            <label>Speed<select data-bind="idle.saver.mystify.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.mystify.time" /><span>Show time</span></label>
+          <div class="stack" data-ct-saver-pane="flowerbox">
+            <div class="ct-grid">
+              <label>Colours<select data-bind="idle.saver.flowerbox.colors">{% for c in cat.saver_flower_colors %}<option value="{{ c.id }}">{{ c.label }}</option>{% endfor %}</select></label>
+              <label>Speed<select data-bind="idle.saver.flowerbox.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.flowerbox.time" /><span>Show time</span></label>
+            </div>
           </div>
-          <div class="ct-grid" data-ct-saver-pane="flowerbox">
-            <label>Colours<select data-bind="idle.saver.flowerbox.colors">{% for c in cat.saver_flower_colors %}<option value="{{ c.id }}">{{ c.label }}</option>{% endfor %}</select></label>
-            <label>Speed<select data-bind="idle.saver.flowerbox.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.flowerbox.time" /><span>Show time</span></label>
+          <div class="stack" data-ct-saver-pane="maze">
+            <div class="ct-grid">
+              <label>Walls<select data-bind="idle.saver.maze.walls">{% for w in cat.saver_maze_walls %}<option value="{{ w.id }}">{{ w.label }}</option>{% endfor %}</select></label>
+              <label>Speed<select data-bind="idle.saver.maze.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.maze.rat" /><span>The rat</span></label>
+              <label class="check"><input type="checkbox" data-bind="idle.saver.maze.time" /><span>Show time</span></label>
+            </div>
           </div>
-          <div class="ct-grid" data-ct-saver-pane="maze">
-            <label>Walls<select data-bind="idle.saver.maze.walls">{% for w in cat.saver_maze_walls %}<option value="{{ w.id }}">{{ w.label }}</option>{% endfor %}</select></label>
-            <label>Speed<select data-bind="idle.saver.maze.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.maze.rat" /><span>The rat</span></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.maze.time" /><span>Show time</span></label>
+          <div class="stack" data-ct-saver-pane="matrix">
+            <div class="ct-grid">
+              <label>Colour<input type="color" data-bind="idle.saver.matrix.color" /></label>
+              <label>Speed<select data-bind="idle.saver.matrix.speed">{% for v in cat.saver_speeds %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+              <label>Density<select data-bind="idle.saver.matrix.density">{% for v in cat.saver_densities %}<option value="{{ v }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.matrix.time" /><span>Show time</span></label>
+            </div>
+            <div class="stack" data-ct-when="idle.saver.matrix.time">
+              <span class="ct-label">Where the time sits</span>
+              <div class="ct-grid">
+                <label>Position<select data-bind="idle.saver.matrix.time_pos">{% for p in cat.time_positions %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select></label>
+                <label>Size<select data-bind="idle.saver.matrix.time_size">{% for s in cat.time_sizes %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}</select></label>
+              </div>
+            </div>
+          </div>
+          <div class="stack" data-ct-saver-pane="pocket_tank">
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.pocket_tank.time" /><span>Show time</span></label>
+            </div>
+            <p class="hint">Touch tends the tank; Back leaves.</p>
           </div>
           <div class="stack" data-ct-saver-pane="pixelworld">
-            <div class="ct-grid">
+            <div class="ct-checks">
               <label class="check"><input type="checkbox" data-bind="idle.saver.pixelworld.title" /><span>StonePi Pixel World title</span></label>
               <label class="check"><input type="checkbox" data-bind="idle.saver.pixelworld.time" /><span>Show time</span></label>
             </div>
-            <p class="hint">Live Pixel World town on the panel (not a snapshot). Turn the surface on under Dashboard → Settings → Pixel World → Car Thing.</p>
+            <p class="hint">Switch it on for the Car Thing first: Dashboard → Settings → Pixel World.</p>
           </div>
           <div class="stack" data-ct-saver-pane="web">
             <div class="ct-grid">
               <label>Page<select data-bind="idle.saver.web.page_id"><option value="">— Choose —</option>{% for p in cat.web_pages %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
               <label class="check"><input type="checkbox" data-bind="idle.saver.web.time" /><span>Show time</span></label>
             </div>
-            <p class="hint">A snapshot the Pi takes of the page, taken again once it's older than the page's own refresh time (Displays → Web pages, 15 minutes at least). Touching the panel wakes it as usual.</p>
+            <p class="hint">A picture of the page, retaken on the page's own refresh time (Displays → Web pages).</p>
             <details class="ct-web-add" data-ct-web-add="saver">
             <summary>+ New web page</summary>
             <div class="ct-grid">
@@ -281,29 +310,58 @@
             <div class="row-actions"><button type="button" class="btn btn-ghost" data-ct-web-create>Add web page</button><span class="hint" data-ct-web-msg role="status"></span></div>
           </details>
           </div>
-        </fieldset>
-        <fieldset class="stack">
-          <legend>Season's Greetings</legend>
-          <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.on" /><span>Show it on the screensaver during Christmas and Hanukkah</span></label>
-          <p class="hint">A Christmas tree that fills up through December (1–26 December) and a hanukkiah lit night by night, with a thought for the day. It takes over the style above while a holiday is on; the rest of the year your style shows as usual. The Season's Greetings widget on a page uses these settings too.</p>
-          <div class="ct-grid">
-            <label>When both are on<select data-bind="idle.saver.seasons.overlap">{% for o in cat.season_overlaps %}<option value="{{ o.id }}">{{ o.label }}</option>{% endfor %}</select></label>
-            <label>Turn length (minutes)<input type="number" min="1" max="240" data-bind="idle.saver.seasons.rotate_min" /></label>
-            <label>Evening starts at (hour)<input type="number" min="0" max="23" data-bind="idle.saver.seasons.evening_hour" /></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.thought" /><span>Thought for the day</span></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.motion" /><span>Animate flames and snow</span></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.time" /><span>Show time</span></label>
-            <label>Widget: move to the next scene<select data-bind="idle.saver.seasons.widget_rotate_min" data-bind-number>{% for m in cat.season_widget_rotate %}<option value="{{ m }}">{{ "Only when tapped" if not m else "Every minute" if m == 1 else "Every " ~ m ~ " minutes" }}</option>{% endfor %}</select></label>
+          <div class="stack" data-ct-saver-time>
+            <span class="ct-label">Where the time sits</span>
+            <div class="ct-grid">
+              <label>Position<select data-bind="idle.saver.time_pos">{% for p in cat.time_positions %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select></label>
+              <label>Size<select data-bind="idle.saver.time_size">{% for s in cat.time_sizes %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.time_backing" /><span>Dark backing</span></label>
+            </div>
           </div>
-          <p class="hint">Candles are lit at sunset at the weather location (Look → Weather location); without one, at the evening hour. The time sits where Screensaver time puts it. Turn length is for <em>Take turns</em>. If the panel stutters, turn off the animation.</p>
-          <p class="hint">The widget has three scenes: the tree, the hanukkiah and both side by side. It opens on the screensaver's scene; tap it for the next one. A holiday that isn't on shows as it looks before or after it.</p>
+          <div class="stack" data-ct-saver-pane="clock">
+            <span class="ct-label">Show with the clock</span>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.show.date" /><span>Date</span></label>
+              <label class="check"><input type="checkbox" data-bind="idle.show.weather" /><span>Weather <span class="muted">(set the location under Look)</span></span></label>
+            </div>
+            <label class="ct-saver-pick">A line from an app
+              <select data-bind="idle.show.live_line">
+                <option value="none">None</option>
+                {% for a in cat.mini_apps if a.id not in ("system", "pocket_tank") %}<option value="{{ a.id }}">{{ a.label }}</option>{% endfor %}
+              </select>
+            </label>
+          </div>
+          <div class="stack" data-ct-saver-pane="clock logo pipes">
+            <span class="ct-label">Background</span>
+            <div class="seg" role="group" aria-label="Background type">
+              <button type="button" class="seg-btn" data-ct-bg-type="gradient">Gradient</button>
+              <button type="button" class="seg-btn" data-ct-bg-type="solid">Colour</button>
+              <button type="button" class="seg-btn" data-ct-bg-type="image">Image</button>
+            </div>
+            <div data-ct-bg-pane="gradient" class="ct-swatches">
+              {% for g in cat.gradients %}
+              <button type="button" class="ct-swatch wide" data-ct-gradient="{{ g.id }}" style="background:{{ g.css }}" title="{{ g.label }}"><span>{{ g.label }}</span></button>
+              {% endfor %}
+            </div>
+            <label data-ct-bg-pane="solid">Colour<input type="color" data-ct-bg-solid /></label>
+            <div data-ct-bg-pane="image" class="stack">
+              <img class="ct-bg-thumb" data-ct-bg-thumb alt="Current background" hidden />
+              <label>Upload an image <span class="muted">(cropped to 800×480)</span><input type="file" accept="image/*" data-ct-bg-upload /></label>
+              <span class="hint" data-ct-bg-status></span>
+            </div>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="btn btn-ghost" data-ct-send="saver">Show it in the preview</button>
+            <button type="button" class="btn btn-ghost" data-ct-send="wake">Wake</button>
+          </div>
         </fieldset>
-        <fieldset class="stack">
-          <legend>Screensaver clock</legend>
-          <label class="check"><input type="checkbox" data-bind="clock.saver.separate" /><span>Give the screensaver its own face and colours</span></label>
+        <fieldset class="stack ct-opt">
+          <legend><label class="ct-opt-head"><span>Separate screensaver clock</span><span class="switch"><input type="checkbox" role="switch" data-bind="clock.saver.separate" aria-controls="ct-opt-clock" data-ct-opt="clock" /><span></span></span></label></legend>
+          <p class="hint">A different face and colours from the clock on your pages (Look → Clock).</p>
           <p class="hint" data-ct-saver-clock-note hidden></p>
-          <div class="stack" data-ct-saver-clock>
-            <p class="hint">Used by the Clock screensaver. The widgets keep the face and colours under Look → Clock.</p>
+          <div class="stack" id="ct-opt-clock">
             <div class="ct-faces">
               {% for f in cat.clock_faces %}
               <label class="ct-face"><input type="radio" name="ct-saver-face" value="{{ f.id }}" data-bind="clock.saver.face" /><span>{{ f.label }}</span></label>
@@ -315,50 +373,55 @@
             </div>
           </div>
         </fieldset>
-        <fieldset class="stack" data-ct-saver-pane="logo pipes web pixelworld starfield mystify flowerbox maze" data-ct-saver-time>
-          <legend>Screensaver time</legend>
-          <p class="hint">Where the time sits when <strong>Show time</strong> is on, for every animated style (Matrix has its own). It uses the screensaver clock's face and colours at every size.</p>
-          <div class="ct-grid">
-            <label>Position<select data-bind="idle.saver.time_pos">{% for p in cat.time_positions %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select></label>
-            <label>Size<select data-bind="idle.saver.time_size">{% for s in cat.time_sizes %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}</select></label>
-            <label class="check"><input type="checkbox" data-bind="idle.saver.time_backing" /><span>Dark backing</span></label>
+        <fieldset class="stack ct-opt">
+          <legend><label class="ct-opt-head"><span>Season's Greetings</span><span class="switch"><input type="checkbox" role="switch" data-ct-seasons-switch aria-controls="ct-opt-seasons" data-ct-opt="seasons" /><span></span></span></label></legend>
+          <p class="hint">A Christmas tree and a hanukkiah on the screensaver during the holidays, then back to your usual style.</p>
+          <div class="stack" id="ct-opt-seasons">
+            <div class="stack" data-ct-seasons-widget hidden>
+              <p class="hint">On because a page has its widget; remove the widget to switch this off.</p>
+              <div class="ct-checks">
+                <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.on" /><span>Show it on the screensaver too</span></label>
+              </div>
+            </div>
+            <div class="ct-grid">
+              <label>When both holidays are on<select data-bind="idle.saver.seasons.overlap">{% for o in cat.season_overlaps %}<option value="{{ o.id }}">{{ o.label }}</option>{% endfor %}</select></label>
+              <label data-ct-when="idle.saver.seasons.overlap=rotate">Swap every (minutes)<input type="number" min="1" max="240" data-bind="idle.saver.seasons.rotate_min" /></label>
+              <label>Evening starts at (hour)<input type="number" min="0" max="23" data-bind="idle.saver.seasons.evening_hour" /></label>
+              <label data-ct-seasons-widget hidden>Widget changes scene<select data-bind="idle.saver.seasons.widget_rotate_min" data-bind-number>{% for m in cat.season_widget_rotate %}<option value="{{ m }}">{{ "Only when tapped" if not m else "Every minute" if m == 1 else "Every " ~ m ~ " minutes" }}</option>{% endfor %}</select></label>
+            </div>
+            <div class="ct-checks">
+              <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.thought" /><span>Thought for the day</span></label>
+              <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.motion" /><span>Animate flames and snow</span></label>
+              <label class="check"><input type="checkbox" data-bind="idle.saver.seasons.time" /><span>Show time</span></label>
+            </div>
+            <p class="hint">Candles are lit at sunset where your weather is set (Look), or at the evening hour without one. If the panel stutters, turn the animation off.</p>
           </div>
         </fieldset>
-        <fieldset class="stack" data-ct-saver-pane="clock logo pipes">
-          <legend>Screensaver background</legend>
-          <div class="seg" role="group" aria-label="Background type">
-            <button type="button" class="seg-btn" data-ct-bg-type="gradient">Gradient</button>
-            <button type="button" class="seg-btn" data-ct-bg-type="solid">Colour</button>
-            <button type="button" class="seg-btn" data-ct-bg-type="image">Image</button>
-          </div>
-          <div data-ct-bg-pane="gradient" class="ct-swatches">
-            {% for g in cat.gradients %}
-            <button type="button" class="ct-swatch wide" data-ct-gradient="{{ g.id }}" style="background:{{ g.css }}" title="{{ g.label }}"><span>{{ g.label }}</span></button>
-            {% endfor %}
-          </div>
-          <label data-ct-bg-pane="solid">Colour<input type="color" data-ct-bg-solid /></label>
-          <div data-ct-bg-pane="image" class="stack">
-            <img class="ct-bg-thumb" data-ct-bg-thumb alt="Current background" hidden />
-            <label>Upload an image <span class="muted">(cropped to 800×480)</span><input type="file" accept="image/*" data-ct-bg-upload /></label>
-            <span class="hint" data-ct-bg-status></span>
+        <fieldset class="stack ct-opt">
+          <legend><label class="ct-opt-head"><span>Quiet hours</span><span class="switch"><input type="checkbox" role="switch" data-bind="idle.quiet_hours.enabled" aria-controls="ct-opt-quiet" data-ct-opt="quiet" /><span></span></span></label></legend>
+          <p class="hint">Dim the screen or turn it off overnight.</p>
+          <div class="stack" id="ct-opt-quiet">
+            <div class="ct-grid">
+              <label>From<input type="time" data-bind="idle.quiet_hours.from" /></label>
+              <label>To<input type="time" data-bind="idle.quiet_hours.to" /></label>
+              <label>Screen<select data-bind="idle.quiet_hours.mode"><option value="dim">Dim</option><option value="off">Off</option></select></label>
+              <label data-ct-when="idle.quiet_hours.mode=dim"><span>Dim to <span class="muted" data-ct-out="idle.quiet_hours.level"></span></span><input type="range" min="1" max="100" data-bind="idle.quiet_hours.level" /></label>
+            </div>
+            <div class="row-actions"><button type="button" class="btn btn-ghost" data-ct-quiet aria-pressed="false">Try it in the preview</button></div>
           </div>
         </fieldset>
-        <fieldset class="stack" data-ct-saver-pane="clock">
-          <legend>On the screensaver</legend>
-          <label class="check"><input type="checkbox" data-bind="idle.show.date" /><span>Date</span></label>
-          <label class="check"><input type="checkbox" data-bind="idle.show.weather" /><span>Weather <span class="muted">(set the location under Look)</span></span></label>
-          <label>Live line
-            <select data-bind="idle.show.live_line">
-              <option value="none">None</option>
-              {% for a in cat.mini_apps if a.id != "system" %}<option value="{{ a.id }}">{{ a.label }}</option>{% endfor %}
-            </select>
-          </label>
+        <fieldset class="stack ct-opt" id="ct-turning">
+          <legend><label class="ct-opt-head"><span>Turn pages by themselves</span><span class="switch"><input type="checkbox" role="switch" data-ct-rotate-on aria-controls="ct-opt-turning" data-ct-opt="turning" /><span></span></span></label></legend>
+          <p class="hint">Go through your pages like a slideshow. It pauses while someone uses the panel.</p>
+          <div class="stack" id="ct-opt-turning">
+            <div class="ct-grid">
+              <label>Next page every (seconds)<input type="number" min="5" max="3600" data-ct-rotate-every /></label>
+              <label>Carry on after (seconds untouched)<input type="number" min="5" max="3600" data-bind="rotation.resume_after_s" /></label>
+            </div>
+            <p class="hint">The screensaver still starts. For pages that are always on, set it to <em>Never</em> above.</p>
+            <div class="row-actions"><button type="button" class="btn btn-ghost" data-ct-rotate-try aria-pressed="false">Try it in the preview</button></div>
+          </div>
         </fieldset>
-        <div class="row-actions">
-          <button type="button" class="btn btn-ghost" data-ct-send="saver">Show screensaver</button>
-          <button type="button" class="btn btn-ghost" data-ct-quiet aria-pressed="false">Preview quiet hours</button>
-          <button type="button" class="btn btn-ghost" data-ct-send="wake">Wake</button>
-        </div>
       </div>
 
       {# ── Look: theme, weather, the header default; Clock and Music are also opened from their widgets ── #}
