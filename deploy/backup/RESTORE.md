@@ -30,9 +30,22 @@ This restores `/var/lib/stonepi` (including Notify's Displays and phone-alert se
 
 Radio's database (`radio.sqlite`: Home stations, favourites, speakers) is restored; its station-logo cache isn't backed up and refills as stations play. Odio, the player behind Radio, is set up again by the installer.
 
+## What a restore does
+
+`stonepi-restore` (also behind the Dashboard and Recover buttons):
+
+1. **Checks the backup** while everything still runs: databases open, secrets decrypt, the Vault opens. If not, it stops there and nothing has changed. `--force` restores a backup that fails this check.
+2. **Stops the apps and copies the current data and settings** to `/var/backups/stonepi/before-restore` (root only; one copy, replaced by the next restore; without Library ZIMs, speech models and cached station logos, which a restore never touches). It needs room for that copy; `--no-safety-copy` skips it.
+3. **Copies the backup in.** If any step fails, the safety copy is put back and the apps start again.
+4. **Starts what was running or switched on** and checks it came back.
+
+Changed your mind, or something looks wrong afterwards: `sudo stonepi-restore --undo` puts back the data and settings from just before the restore (anything changed since then is lost). Files in the live data that aren't in the backup are kept by a restore, and are still there afterwards.
+
+If the power goes during a restore, run it again or use `--undo`: the safety copy from the interrupted run is kept.
+
 ## Restore drill checklist
 
-Automated: `sudo stonepi-restore-drill` (or Dashboard → Settings → Backup → **Run restore drill**). Picks the newest local or USB snapshot when no path is given.
+Automated: `sudo stonepi-restore-drill` (or Dashboard → Settings → Backup → **Run restore drill**). Picks the newest local or USB snapshot when no path is given. It opens every database, decrypts every secret in memory, proves the Vault's key fits and compares checksums where the backup has them (USB), all without changing anything. `sudo stonepi-restore-drill --network [NAME]` (or **Check** beside a copy on the share) downloads a network copy, does the same and removes the download.
 
 After restore (or periodically on a spare card), verify:
 
@@ -54,7 +67,7 @@ Each backup encrypts `vault.key` and the sensitive `/etc/stonepi` files listed i
 
 ## In-Dashboard restore
 
-Settings → Backup lists **local + USB** snapshots. **Restore** runs `stonepi-restore` via the privileged helper (apps stop → rsync → restart) as its own unit, `stonepi-restore-job`, because the restore stops the Dashboard too; the page shows **Last restore** (done / failed, from `/var/lib/stonepi/last-restore.txt`) once it's back. Logs: `journalctl -u stonepi-restore-job` (network copies: `-u stonepi-network-restore`). Prefer a successful restore drill first.
+Settings → Backup lists **local + USB** snapshots. **Restore** runs `stonepi-restore` via the privileged helper (see [What a restore does](#what-a-restore-does)) as its own unit, `stonepi-restore-job`, because the restore stops the Dashboard too; the page shows **Last restore** (done / failed, from `/var/lib/stonepi/last-restore.txt`) once it's back. Logs: `journalctl -u stonepi-restore-job` (network copies: `-u stonepi-network-restore`). Prefer a successful restore drill first.
 
 **Copies on the share** (Settings → Backup → Show copies on the share) restore the same way: the helper downloads the copy to `/var/backups/stonepi/network-restore/`, checks its SHA-256 against the `.sha256` next to it, decrypts it if the whole copy was encrypted, unpacks it, runs `stonepi-restore` on it and removes the download.
 

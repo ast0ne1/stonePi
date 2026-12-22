@@ -91,6 +91,8 @@ AI keys (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and the option
 
 ## Backup
 
+`/var/backups/stonepi/before-restore` (the safety copy a restore keeps) holds the live data with its secrets unencrypted, like the live folders themselves: `root:root`, `0700`, and never sent anywhere. Delete it once you're happy with a restore.
+
 USB labelled `STONEPI-BACKUP` holds application data — treat the stick as sensitive. So does the **network share** (F26): use an account that can only write to the StonePi folder, and turn on **Encrypt the whole copy** if other people can read the share.
 
 Network backup sign-in lives outside the Vault in `/etc/stonepi/backup-network/` (`root:root`, `0700`; files `0600`), written by `stonepi-backup-helper` from stdin (never argv): `smb.cred` (SMB username/password, used as a `mount.cifs` credentials file), or `sftp_ed25519` (a key made on the Pi; key only, no SFTP passwords) plus `known_hosts`. The SFTP host key is pinned only after an admin confirms the fingerprint shown by **Test connection**; later connections use `StrictHostKeyChecking=yes`, so a changed host key stops the backup instead of sending it elsewhere. The share is mounted only during a run (`nosuid,nodev,noexec`, SMB 2.1 or newer). These files are encrypted in every backup like the other secrets. `backup.conf` holds no secrets; values written by the helper are validated and single-quoted because root sources the file.

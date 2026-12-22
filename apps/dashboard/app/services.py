@@ -538,11 +538,17 @@ def restore_drill_status() -> dict:
     return info
 
 
-def run_restore_drill(backup_path: str = "") -> tuple[bool, str]:
-    args = ["drill"]
-    if backup_path:
-        args.append(backup_path)
-    code, out = _helper_run(args, timeout=180)
+def run_restore_drill(backup_path: str = "", network_name: str = "") -> tuple[bool, str]:
+    """Check a backup without restoring it: the newest local/USB one, backup_path, or a copy
+    on the network share (downloaded, checked, removed again). Failures come first."""
+    if network_name:
+        args, timeout = ["drill-network", network_name], 3600
+    else:
+        args, timeout = ["drill", *([backup_path] if backup_path else [])], 900
+    code, out = _helper_run(args, timeout=timeout)
+    if code != 0:
+        fails = [line for line in (out or "").splitlines() if line.startswith("FAIL: ")]
+        out = "\n".join(fails) or out
     return code == 0, out
 
 

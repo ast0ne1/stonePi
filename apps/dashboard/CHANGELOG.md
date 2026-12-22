@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Added
+- Settings → Backup: **Check** beside each copy on the share downloads it, proves it can be restored
+  and removes the download. **Run restore drill** now opens the databases and decrypts the secrets, says
+  which backup it checked, and lists what failed. **Last restore** gives the reason when one fails.
+- **Notifications on your own ntfy server:** turning on personal alerts asks for your topic, shown
+  as a fixed `stonepi-` plus a name pre-filled with your username, with steps for adding the server
+  in the ntfy app. **Change topic** replaces **New topic** there. After the household moves server,
+  the page asks you to choose your topic again.
 - **Settings → Backup: Local / USB / Network cards** (F26), one shape each: status, last run,
   where, size and its action (Run now, the USB "make a fresh backup first if older than" setting,
   Send now / Send again). **Network** section: SMB or SFTP, server, share or username, folder,
@@ -14,6 +21,7 @@
   and `system.network_backup_sent` (one per run).
 
 ### Fixed
+- Settings → Backup: **Run now**, **Send again** and **Turn off** (network) ask first, as intended (B20).
 - **Restore** (local/USB snapshots) starts the restore in its own unit and returns, instead of
   running it inside the Dashboard that the restore stops; **Last restore** shows how it went.
   Snapshot paths containing `..` are refused.

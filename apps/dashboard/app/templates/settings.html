@@ -928,6 +928,7 @@
   </p>
   {% endif %}
   <p>Last drill: <strong>{{ drill.get('status') or 'none' }}</strong>
+    {% if drill.get('backup') %} · <code>{{ drill.get('backup') }}</code>{% endif %}
     {% if drill.get('timestamp') %} · {{ drill.get('timestamp') }}{% endif %}
     {% if drill.get('fails') %} · {{ drill.get('fails') }} failures{% endif %}
   </p>
@@ -1120,7 +1121,7 @@
 {% if backup_snapshots %}
 <section class="card stack settings-panel-span-2">
   <h2 class="section-heading">{{ svg("backup") }} Snapshots</h2>
-  <p class="muted">Restoring stops apps, copies data, and restarts them. Confirm Destinations afterwards.</p>
+  <p class="muted">Restoring checks the backup first, keeps a safety copy of the current data, then replaces it and restarts the apps. If a step fails, everything is put back. Confirm Destinations afterwards.</p>
   <ul class="vault-list">
     {% for snap in backup_snapshots %}
     <li class="vault-row">
@@ -1148,7 +1149,7 @@
 {% if network.host %}
 <section class="card stack settings-panel-span-2" id="copies">
   <h2 class="section-heading">{{ svg("backup") }} Copies on the share</h2>
-  <p class="muted">Restoring downloads the copy, checks its SHA-256, then restores it like a local snapshot (apps stop while data and config are replaced).</p>
+  <p class="muted">Restoring downloads the copy, checks its SHA-256, then restores it like a local snapshot. <strong>Check</strong> downloads a copy and proves it can be restored (databases open, secrets decrypt) without changing anything.</p>
   {% if network.restore and network.restore.status %}
   <p class="pill"><span class="dot{% if network.restore.status == 'ok' %} ok{% elif network.restore.status == 'failed' %} bad{% else %} warn{% endif %}"></span>
     Last restore from the share: {{ network.restore.name }} ·
@@ -1170,6 +1171,11 @@
           {% if copy.encrypted %}<span class="chip">encrypted</span>{% endif %}
           <p class="muted">Backup from {{ copy.when or copy.source_timestamp or 'unknown' }} · {{ ((copy.bytes or 0) / 1048576) | round(1) }} MB</p>
         </div>
+        <form method="post" action="/settings/backup/drill">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="network_name" value="{{ copy.name }}" />
+          <button class="btn btn-ghost" type="submit">Check</button>
+        </form>
         <form method="post" action="/settings/backup/restore" data-confirm="Restore {{ copy.name }}?" data-confirm-detail="It is downloaded and checked first. Then apps stop while application data and config are replaced from it." data-confirm-ok="Restore">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
           <input type="hidden" name="network_name" value="{{ copy.name }}" />

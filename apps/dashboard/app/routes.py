@@ -1930,8 +1930,15 @@ def settings_backup_drill(request: Request, form: FormData = Depends(_form_body)
     if not _require_csrf(request, form):
         return RedirectResponse("/settings?tab=backup&err=Form+expired", status_code=303)
 
+    network_name = str(form.get("network_name") or "").strip()
+    if network_name:
+        import re
+
+        if not re.fullmatch(services.NETWORK_COPY_RE, network_name):
+            return RedirectResponse("/settings?tab=backup&err=Invalid+network+copy", status_code=303)
+
     def _run_drill() -> str:
-        ok, out = services.run_restore_drill()
+        ok, out = services.run_restore_drill(network_name=network_name)
         if not ok:
             raise RuntimeError((out or "Drill failed")[:500])
         return (out or "Restore drill passed")[:500]
@@ -1941,7 +1948,11 @@ def settings_backup_drill(request: Request, form: FormData = Depends(_form_body)
         request,
         job_id=job_id,
         redirect_url="/settings?tab=backup",
-        message="Restore drill started — refresh Backup in a minute.",
+        message=(
+            "Downloading and checking that copy — refresh Backup in a few minutes."
+            if network_name
+            else "Restore drill started — refresh Backup in a minute."
+        ),
     )
 
 

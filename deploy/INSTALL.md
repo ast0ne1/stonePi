@@ -97,7 +97,7 @@ sudo bash deploy/install.sh --hostname stonepi
 
 The installer will:
 
-- Install system packages (Python, Nginx, Avahi + `avahi-utils`, Cockpit, Playwright libs)
+- Install system packages (Python, Nginx, Avahi + `avahi-utils`, Cockpit, Playwright libs, and `gcc`/`make` so the Car Thing can compile the Pocket Tank helper)
 - Install `adb` for the optional Car Thing panel (a failure only warns) and Tailscale from its signed apt repository (a failure only warns; the ready check lists it and a re-run retries)
 - Configure Avahi for IPv4 mDNS publish (`stonepi.local`)
 - Copy the tree to `/opt/stonepi`

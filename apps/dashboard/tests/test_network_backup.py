@@ -185,6 +185,25 @@ def test_network_restore_checks_the_name(helper, monkeypatch):
     assert started == ["backup_restore"]
 
 
+def test_check_a_network_copy(helper, monkeypatch):
+    calls, answers = helper
+    jobs_run = {}
+    monkeypatch.setattr(routes.jobs, "start_job", lambda kind, fn: jobs_run.update({kind: fn}) or "job1")
+    resp = TestClient(app).post("/settings/backup/drill", data={"network_name": "../../etc/passwd"},
+                                follow_redirects=False)
+    assert "err=" in resp.headers["location"] and not jobs_run
+    name = "stonepi-stonepi-2026-11-29_0331.tar.zst"
+    TestClient(app).post("/settings/backup/drill", data={"network_name": name}, follow_redirects=False)
+    answers["drill-network"] = (1, "OK: 8 databases open\nFAIL: Vault secrets don't open\n=== Drill failed ===")
+    with pytest.raises(RuntimeError, match="^FAIL: Vault secrets don't open$"):
+        jobs_run["backup_drill"]()
+    assert calls[-1]["args"] == ["drill-network", name]
+    # Without a name: the newest local or USB backup, as before.
+    TestClient(app).post("/settings/backup/drill", data={}, follow_redirects=False)
+    jobs_run["backup_drill"]()
+    assert calls[-1]["args"] == ["drill"]
+
+
 # --- cards -----------------------------------------------------------------------------
 
 def test_cards_have_the_same_shape_and_show_up_to_date():

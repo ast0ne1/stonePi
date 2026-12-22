@@ -93,9 +93,15 @@ restart_apps() {
   systemctl start $APPS || true
 }
 
+mkdir -p "$(dirname "$LOG")"
+# A restore has the apps stopped and is reading (or replacing) the same files.
+RESTORE_LOCK="/run/lock/stonepi-restore.lock"
+if [[ -e "$RESTORE_LOCK" ]] && ! flock -n "$RESTORE_LOCK" true; then
+  fail "A restore is running; try again when it's done"
+fi
+
 trap restart_apps EXIT
 
-mkdir -p "$(dirname "$LOG")"
 log "Raspberry Pi Full Backup starting (mode=$MODE)"
 
 resolve_usb_stamp_dir() {

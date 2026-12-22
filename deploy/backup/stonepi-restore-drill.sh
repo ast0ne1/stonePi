@@ -3,13 +3,25 @@
 # Usage:
 #   sudo stonepi-restore-drill
 #   sudo stonepi-restore-drill /mnt/stonepi-backup/RaspberryPi-Backup/TIMESTAMP
+#   sudo stonepi-restore-drill --network [NAME]   # download a copy from the share (newest
+#                                                 # if no name), check it, remove the download
 set -euo pipefail
 
 STAMP="/var/lib/stonepi/last-restore-drill.txt"
 MOUNT="/mnt/stonepi-backup"
 LABEL="STONEPI-BACKUP"
-SRC="${1:-}"
+VERIFY="${STONEPI_BACKUP_VERIFY:-/usr/local/sbin/stonepi-backup-verify}"
+NETWORK=0
+NETWORK_NAME=""
+if [[ "${1:-}" == "--network" ]]; then
+  NETWORK=1
+  NETWORK_NAME="${2:-}"
+  SRC=""
+else
+  SRC="${1:-}"
+fi
 FAILS=0
+SOURCE_NOTE=""
 
 log() { echo "$*"; }
 fail() { log "FAIL: $*"; FAILS=$((FAILS + 1)); }
@@ -20,8 +32,39 @@ if [[ "$(id -u)" -ne 0 ]]; then
   exit 1
 fi
 
+# Network: fetch checks the download's SHA-256 and unpacks it (decrypting if needed).
+if [[ "$NETWORK" == "1" ]]; then
+  for unit in stonepi-network-restore stonepi-restore-job; do
+    if systemctl is-active --quiet "$unit.service"; then
+      echo "A restore is running; try again when it's done" >&2
+      exit 1
+    fi
+  done
+  if [[ -z "$NETWORK_NAME" ]]; then
+    NETWORK_NAME="$(/usr/local/sbin/stonepi-network-backup --list | python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+if not data.get("ok"):
+    print(data.get("reason") or "could not list the share", file=sys.stderr)
+print(data["copies"][0]["name"] if data.get("copies") else "")' || true)"
+  fi
+  SOURCE_NOTE="${NETWORK_NAME:-network}"
+  if [[ -z "$NETWORK_NAME" ]]; then
+    fail "No copy found on the network share"
+  else
+    log "Downloading $NETWORK_NAME"
+    trap 'rm -rf /var/backups/stonepi/network-restore' EXIT
+    if SRC="$(/usr/local/sbin/stonepi-network-backup --fetch "$NETWORK_NAME")"; then
+      ok "downloaded, checksum matches"
+    else
+      SRC=""
+      fail "Couldn't fetch $NETWORK_NAME from the share"
+    fi
+  fi
+fi
+
 # Resolve backup directory
-if [[ -z "$SRC" ]]; then
+if [[ -z "$SRC" && "$NETWORK" == "0" ]]; then
   LOCAL_CURRENT="/var/backups/stonepi/current"
   if [[ ! -d "$MOUNT" ]]; then
     mkdir -p "$MOUNT"
@@ -59,7 +102,9 @@ fi
 log "=== StonePi restore drill ==="
 log "Backup: ${SRC:-none}"
 
-if [[ -z "$SRC" || ! -d "$SRC" ]]; then
+if [[ -z "$SRC" && "$NETWORK" == "1" ]]; then
+  : # already reported
+elif [[ -z "$SRC" || ! -d "$SRC" ]]; then
   fail "No backup directory found (enable local backup, plug STONEPI-BACKUP USB, or pass path)"
 else
   [[ -f "$SRC/backup-info.txt" ]] && ok "backup-info.txt present" || fail "missing backup-info.txt"
@@ -71,6 +116,15 @@ else
     ok "destinations.json in backup"
   else
     fail "destinations.json missing (Destinations may be empty after restore)"
+  fi
+  # Open the databases, decrypt the secrets, compare checksums (read only).
+  verify_rc=0
+  verify_out="$(python3 "$VERIFY" "$SRC" --checksums 2>&1)" || verify_rc=$?
+  printf '%s\n' "$verify_out"
+  verify_fails="$(grep -c '^FAIL: ' <<<"$verify_out" || true)"
+  FAILS=$((FAILS + verify_fails))
+  if (( verify_rc != 0 && verify_fails == 0 )); then
+    fail "the backup check itself didn't run"
   fi
   # Library: verify the opt-in content store by manifest + sizes (never copy 100 GB here).
   if grep -q '^LIBRARY_CONTENT=ok$' "$SRC/backup-info.txt" 2>/dev/null; then
@@ -127,7 +181,7 @@ cat > "$STAMP" <<EOF
 STATUS=$STATUS
 TIMESTAMP=$(date -Is)
 FAILS=$FAILS
-BACKUP=${SRC:-}
+BACKUP=${SOURCE_NOTE:-${SRC:-}}
 EOF
 chmod 644 "$STAMP"
 

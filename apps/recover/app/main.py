@@ -15,7 +15,7 @@ import subprocess
 import time
 from collections import defaultdict
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, quote_plus
 
 from fastapi import Depends, FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -31,6 +31,7 @@ PASSWD_FILE = Path(os.environ.get("STONEPI_RECOVER_PASSWD", "/etc/stonepi/recove
 LEGACY_PASSWD_FILE = Path("/etc/stonepi/recovery.passwd")
 LEGACY_VAULT_KEY = "STONEPI_RECOVERY_PASSWORD"
 HELPER = "/usr/local/sbin/stonepi-backup-helper"
+RESTORE_REASON_FILE = Path("/run/stonepi-restore.reason")
 SESSION_COOKIE = "stonepi_recover"
 SESSION_MAX_AGE = 60 * 60 * 12  # 12 hours
 CSRF_COOKIE = "stonepi_recover_csrf"
@@ -867,10 +868,15 @@ def restore(
     target = _resolve_backup_path(path)
     if target is None:
         return RedirectResponse("./?err=Invalid+backup+path", status_code=303)
-    code, out = _run([HELPER, "restore", str(target)], timeout=600)
+    code, out = _run([HELPER, "restore", str(target)], timeout=1800)
     if code == 0:
         return RedirectResponse("./?msg=Restore+complete.+Check+Destinations.", status_code=303)
-    detail = (out or "Restore failed")[:280].replace(" ", "+")
+    # stonepi-restore puts the one-line reason here; its output starts with the check's OK lines.
+    try:
+        reason = RESTORE_REASON_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        reason = ""
+    detail = quote_plus((reason or out or "Restore failed")[:280])
     return RedirectResponse(f"./?err={detail}", status_code=303)
 
 

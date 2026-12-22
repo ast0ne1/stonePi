@@ -5,6 +5,23 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
 ## Unreleased
 
 ### Added
+- **Safer restores:** `stonepi-restore` checks the backup before it stops anything (databases open,
+  secrets decrypt with this Pi's `backup.key`), keeps a safety copy of the current data and settings in
+  `/var/backups/stonepi/before-restore`, and puts everything back if a step fails.
+  `sudo stonepi-restore --undo` goes back to it afterwards.
+- **A restore drill that proves the backup works:** it opens every database, decrypts every secret,
+  checks the Vault opens and, for USB copies, compares every file's checksum. **Check** beside a copy on
+  the network share downloads it, runs the same drill and removes it again. New `stonepi-backup-verify`.
+- **Car Thing: NFC tags for Spotify (F31).** A PN532 reader on the Pi's USB starts the Spotify playlist or
+  album on a tag. `stonepi-carthing` joins the `dialout` group.
+- **Car Thing: Pocket Tank (F32).** Pocket Tank on the panel as a screensaver, mini-app and full-page widget, with their art and model, by StratoBuilds under the PolyForm Noncommercial License (credited in the README). The installer builds its helper on the Pi (`gcc`, `make`). `stonepi_display` adds the `pocket_tank` saver, widget and `open:pocket_tank`.
+- **Phone alerts on your own ntfy server:** Notify → Phone alerts signs in to a hosted ntfy with a
+  **username and password** or an **access token** (both kept in the Vault) and checks it can send
+  before saving, with a plain reason when it can't (wrong sign-in, missing access, unreachable).
+  On your own server everyone **names their own topic** on their Notifications page: always
+  `stonepi-…`, pre-filled with their username, changeable at any time and checked by sending to it,
+  so one access rule (`stonepi-*`) covers StonePi. After a move between servers, people are asked
+  to pick a topic again; alerts never go to a topic set up on the old server. ntfy.sh is unchanged.
 - **Network backup (F26):** Settings → Backup now shows **Local**, **USB** and **Network** as three
   cards with the same shape (status, last run, where, size, one main action). Network sends the
   latest local backup to an **SMB share** (username + password) or an **SFTP server** (a key the Pi
@@ -29,11 +46,21 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
   adds the `seasons` saver options (off by default) and the `seasons` widget.
 
 ### Changed
+- **Notify → Car Thing → Idle** is simpler: plain times, one Screensaver section, and a switch for each
+  optional part that shows its settings only while on.
 - **Backups:** network sign-in in `/etc/stonepi/backup-network/` is encrypted in backups like the
   other secrets. Saving the local schedule no longer drops other settings from `backup.conf`.
-- **Install:** adds `cifs-utils`, `sshfs` and `zstd`.
+- **Install:** adds `cifs-utils`, `sshfs`, `zstd`, `gcc` and `make`.
 
 ### Fixed
+- **Restore** also stops and starts the Car Thing and AgentLink and resets who owns their files (on a
+  new card they could end up unreadable), no longer lets an old database log overwrite restored data, and
+  keeps the current web server settings if the backup's don't work. Services that were switched off stay
+  off. Backups wait for a restore to finish.
+- Turning phone alerts off, running a local backup, and re-sending or turning off the network backup
+  ask for confirmation again (B20).
+- **Notify → Car Thing:** Re-pair, Disconnect Spotify, and Delete/Restore for configs work again
+  instead of answering "Unknown action." (B19).
 - **Restore from the Dashboard** (local and USB snapshots) now runs as its own unit
   (`stonepi-restore-job`). It used to run inside the Dashboard, which the restore stops, so it
   could be cut off after the apps were stopped. Settings → Backup shows the last restore's result.

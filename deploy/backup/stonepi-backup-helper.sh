@@ -3,6 +3,7 @@
 # Usage:
 #   stonepi-backup-helper list
 #   stonepi-backup-helper drill [BACKUP_DIR]
+#   stonepi-backup-helper drill-network [NAME]       (downloads a copy, checks it, removes it)
 #   stonepi-backup-helper restore BACKUP_DIR         (waits; Recover)
 #   stonepi-backup-helper restore-start BACKUP_DIR   (own unit; Dashboard; result in last-restore.txt)
 #   stonepi-backup-helper drill-status
@@ -37,6 +38,7 @@ NETWORK_SECRETS="/etc/stonepi/backup-network"
 NETWORK_STAMP="/var/lib/stonepi/last-network-backup.txt"
 NETWORK_RESTORE_STAMP="/var/lib/stonepi/last-network-restore.txt"
 RESTORE_STAMP="/var/lib/stonepi/last-restore.txt"
+RESTORE_REASON_FILE="/run/stonepi-restore.reason"
 
 # Set one key in backup.conf in place, keeping every other line. backup.conf is sourced
 # by root, so callers validate VALUE first; it is written single-quoted.
@@ -156,6 +158,14 @@ PY
     shift || true
     /usr/local/sbin/stonepi-restore-drill "$@"
     ;;
+  drill-network)
+    NAME_ARG="${2:-}"
+    if [[ -n "$NAME_ARG" && ! "$NAME_ARG" =~ ^stonepi-[A-Za-z0-9-]+-[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}\.tar\.zst(\.enc)?$ ]]; then
+      echo "Usage: stonepi-backup-helper drill-network [stonepi-<host>-YYYY-MM-DD_HHMM.tar.zst]" >&2
+      exit 1
+    fi
+    /usr/local/sbin/stonepi-restore-drill --network ${NAME_ARG:+"$NAME_ARG"}
+    ;;
   drill-status)
     if [[ -f /var/lib/stonepi/last-restore-drill.txt ]]; then
       cat /var/lib/stonepi/last-restore-drill.txt
@@ -207,7 +217,7 @@ PY
       mv -f "$RESTORE_STAMP.tmp" "$RESTORE_STAMP"
     }
     snapshot_stamp running "Restoring (apps stopped)"
-    trap 'rc=$?; if (( rc != 0 )); then snapshot_stamp failed "stonepi-restore failed; see journalctl -u stonepi-restore-job"; fi' EXIT
+    trap 'rc=$?; if (( rc != 0 )); then why="$(head -n1 "$RESTORE_REASON_FILE" 2>/dev/null || true)"; snapshot_stamp failed "${why:-stonepi-restore failed; see journalctl -u stonepi-restore-job}"; fi' EXIT
     /usr/local/sbin/stonepi-restore "$SRC"
     snapshot_stamp ok ""
     ;;
@@ -481,7 +491,8 @@ EOF
     if [[ "$cmd" == "network-restore" ]]; then
       # The restore stops every app, including the Dashboard that asked for it: run it as its
       # own unit so stopping the caller doesn't kill it halfway. Result: network-status RESTORE_*.
-      if systemctl is-active --quiet stonepi-network-restore.service \n        || systemctl is-active --quiet stonepi-restore-job.service; then
+      if systemctl is-active --quiet stonepi-network-restore.service \
+        || systemctl is-active --quiet stonepi-restore-job.service; then
         echo "A restore is already running" >&2
         exit 1
       fi
@@ -512,7 +523,11 @@ EOF
     esac
     restore_stamp running "Restoring (apps stopped)"
     RESTORE_REASON="stonepi-restore failed; see journalctl -u stonepi-network-restore"
-    /usr/local/sbin/stonepi-restore "$FETCHED"
+    if ! /usr/local/sbin/stonepi-restore "$FETCHED"; then
+      why="$(head -n1 "$RESTORE_REASON_FILE" 2>/dev/null || true)"
+      RESTORE_REASON="${why:-$RESTORE_REASON}"
+      exit 1
+    fi
     restore_stamp ok ""
     ;;
   usb-config)

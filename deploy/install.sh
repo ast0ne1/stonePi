@@ -64,7 +64,7 @@ else
 fi
 apt-get -o DPkg::Lock::Timeout=300 install -y python3 python3-venv python3-pip rsync nginx avahi-daemon \
   avahi-utils sqlite3 cockpit libnss-mdns fonts-liberation curl tesseract-ocr acl unattended-upgrades \
-  cifs-utils zstd sshfs \
+  cifs-utils zstd sshfs gcc make \
   "${CHROMIUM_LIBS[@]}"
 # adb is only for the optional Car Thing panel: a missing package must not stop the install.
 if ! apt-get -o DPkg::Lock::Timeout=300 install -y adb; then
@@ -97,6 +97,8 @@ ensure_user stonepi-ripple
 ensure_user stonepi-radio
 # Car Thing panel (optional; Notify → Displays switches it on). Talks to the device over adb.
 ensure_user stonepi-carthing
+# NFC reader (PN532 on a USB-serial chip): the Pi's standard serial group.
+getent group dialout >/dev/null 2>&1 && usermod -aG dialout stonepi-carthing || true
 # AgentLink (Pebble and other agent devices): bindings, tool policy, audit, speech.
 ensure_user stonepi-agentlink
 # Kiwix reader (stonepi-kiwix): system user, read-only on Library content via the
@@ -599,6 +601,23 @@ install_app radio stonepi-radio
 # Car Thing panel is optional: a tree without it still installs.
 if [[ -f "$DEST/apps/carthing/requirements.txt" ]]; then
   install_app carthing stonepi-carthing
+  # Pocket Tank helper (F32): compiled on the Pi from the vendored tree.
+  if [[ -f "$DEST/apps/carthing/pocket-tank/host/Makefile" ]]; then
+    if ! command -v gcc >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1; then
+      apt-get -o DPkg::Lock::Timeout=300 install -y gcc make \
+        || echo "WARN: gcc/make missing — Pocket Tank helper not built. sudo apt-get install gcc make" >&2
+    fi
+    if command -v gcc >/dev/null 2>&1 && command -v make >/dev/null 2>&1; then
+      # Root builds here, so the tree stays root:root and read-only to the service (like the
+      # venvs): a service user able to write it could get code run as root by the next install.
+      chown -R root:root "$DEST/apps/carthing/pocket-tank"
+      chmod -R u+rwX,go+rX,go-w "$DEST/apps/carthing/pocket-tank"
+      make -C "$DEST/apps/carthing/pocket-tank/host" -f Makefile -j"$(nproc 2>/dev/null || echo 2)" \
+        || echo "WARN: Pocket Tank helper failed to build; the tank will stay unavailable." >&2
+      mkdir -p "$DATA/carthing/pocket-tank"
+      chown -R stonepi-carthing:stonepi-carthing "$DATA/carthing/pocket-tank" 2>/dev/null || true
+    fi
+  fi
 else
   echo "WARN: apps/carthing missing — Car Thing panel not installed." >&2
 fi
@@ -733,6 +752,8 @@ fi
 install -m 755 "$DEST/deploy/backup/stonepi-backup.sh" /usr/local/sbin/stonepi-backup
 install -m 755 "$DEST/deploy/backup/stonepi-restore.sh" /usr/local/sbin/stonepi-restore
 install -m 755 "$DEST/deploy/backup/stonepi-restore-drill.sh" /usr/local/sbin/stonepi-restore-drill
+install -m 755 "$DEST/deploy/backup/stonepi-backup-verify.py" /usr/local/sbin/stonepi-backup-verify
+sed -i 's/\r$//' /usr/local/sbin/stonepi-backup-verify  # a CRLF shebang (Windows copy) would not run
 install -m 755 "$DEST/deploy/backup/stonepi-backup-helper.sh" /usr/local/sbin/stonepi-backup-helper
 install -m 755 "$DEST/deploy/backup/stonepi-network-backup.sh" /usr/local/sbin/stonepi-network-backup
 install -m 755 "$DEST/deploy/backup/stonepi-backup-library.py" /usr/local/sbin/stonepi-backup-library

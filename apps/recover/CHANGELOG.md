@@ -1,5 +1,11 @@
 # Changelog — Recover
 
+## Unreleased
+
+### Changed
+- A failed restore says why, and whether everything was put back as it was (restores now check the
+  backup first and keep a safety copy). Restores may take up to 30 minutes instead of 10.
+
 ## 0.7.0 — 2026-11-29
 
 No changes of its own; the version follows the platform.
