@@ -1,6 +1,6 @@
 # Changelog — Car Thing panel
 
-## Unreleased
+## 0.8.0 — 2026-12-23
 
 ### Added
 - **Pocket Tank** (F32): Pocket Tank v0.4.5 on the Car Thing — their pixel art, 14.3M model and keeper loop, 800×480 world. Idle style **Pocket Tank**, mini-app **Open Pocket Tank**, full-page widget. Touch tends the tank; **Back** leaves. Artwork while music plays still follows Look → Music. The panel is sent only the pixels that moved (a few KB a frame instead of 768 KB) and keeps the last picture, so a page refresh never blanks the tank. One household save under the Car Thing data folder. Silent. No tank-link. Sleep and quiet hours with Screen Off put the tank to sleep; a dimmed saver stays awake. Required Notices and LICENSE sit beside `pocket-tank/`.

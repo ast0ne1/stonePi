@@ -2,7 +2,55 @@
 
 Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__version__` (see `scripts/build_release_zips.py`).
 
-## Unreleased
+## 0.8.0 — 2026-12-23
+
+**Your backups can now leave the Pi by themselves, and restoring one is much safer. The Car Thing gets a fish tank, holiday scenes and Spotify by NFC tag.** Phone alerts can go through your own ntfy server.
+
+### What's new
+
+**Dashboard: backups you can rely on**
+- **Network backup:** after each local backup, a copy goes to a NAS or another computer (SMB or
+  SFTP). It's read back and checked before old copies are removed.
+- **Local, USB and Network** sit side by side in Settings → Backup, each with its status, last run
+  and one main button. A USB stick now gets a copy of the latest local backup while the apps keep
+  running.
+- **Check** a copy without restoring it: it opens every database and secret, then says **Passed**, or
+  **Failed** and why.
+- **Safer restores:** the backup is checked before anything stops, your current data is kept as a
+  safety copy, and everything is put back if a step fails. `sudo stonepi-restore --undo` goes back
+  afterwards.
+- **"Backup in progress"** with a progress bar while a backup has the apps paused, instead of an error
+  page or failover.
+
+**Car Thing**
+- **Pocket Tank:** a living pixel-art fish tank as the screensaver, a full-page widget or an app you
+  open. By StratoBuilds, for noncommercial use.
+- **Season's Greetings:** a Christmas tree that fills up through December and a hanukkiah lit night by
+  night, on the screensaver or as a widget.
+- **NFC tags:** put a tag with a Spotify playlist or album on a USB reader and it starts playing.
+- **A simpler Idle page** in Notify → Displays → Car Thing: switches show their settings only while on.
+
+**Notify: phone alerts**
+- **Your own ntfy server:** sign in with a password or an access token, and everyone names their own
+  topic.
+- **Everyday alerts make a sound,** such as reminders and new notices. Quiet hours still silence them.
+- **Backup alerts** for admins when a network copy fails, or when one is sent.
+
+**PriceScout 0.0.10**
+- **One alert per shop** when several leaflets come out together.
+
+**Security**
+- **Stronger backup keys** on new installs. Keys made by older versions can be very short: see
+  Upgrading.
+- The network share's sign-in is encrypted in backups like the other secrets.
+
+**Licence:** StonePi now has one: the GPL-3.0 for its own code.
+
+**Upgrading from 0.7.0:** re-run the installer
+(`curl -fsSL https://stonepi-install.vercel.app/install.sh | sudo bash -s -- --reinstall`). It adds the
+tools network backup and Pocket Tank need (`cifs-utils`, `sshfs`, `zstd`, `gcc`, `make`). Then check your
+backup key's strength and replace a weak one: the commands are in
+[`deploy/backup/RESTORE.md`](deploy/backup/RESTORE.md). Existing keys are never changed for you.
 
 ### Added
 - **Safer restores:** `stonepi-restore` checks the backup before it stops anything (databases open,
@@ -52,8 +100,11 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
   before secrets are encrypted and the Library's packages download.
 - **Notify → Car Thing → Idle** is simpler: plain times, one Screensaver section, and a switch for each
   optional part that shows its settings only while on.
+- **Settings → Backup → Network** shows a short summary once it's set up, with the form folded away.
 - **Backups:** network sign-in in `/etc/stonepi/backup-network/` is encrypted in backups like the
   other secrets. Saving the local schedule no longer drops other settings from `backup.conf`.
+- **Licence:** StonePi's own code is now under the **GPL-3.0** ([LICENSE](LICENSE)). Parts made by others keep their
+  own terms, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); Pocket Tank stays noncommercial.
 - **Install:** adds `cifs-utils`, `sshfs`, `zstd`, `gcc` and `make`.
 
 ### Fixed
@@ -65,6 +116,11 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
   new card they could end up unreadable), no longer lets an old database log overwrite restored data, and
   keeps the current web server settings if the backup's don't work. Services that were switched off stay
   off. Backups wait for a restore to finish.
+- **Run now** starts the backup in the background and brings you back to Settings → Backup afterwards. It
+  used to wait for the backup, which stops the Dashboard (B26).
+- **PriceScout** sends one alert per shop when several leaflets come out together (B23).
+- **Phone alerts:** everyday ones went out at a priority that plays no sound (B24), and an alert no one has
+  chosen no longer shows as failed (B25). Notify → History shows local time.
 - Turning phone alerts off, running a local backup, and re-sending or turning off the network backup
   ask for confirmation again (B20).
 - **Notify → Car Thing:** Re-pair, Disconnect Spotify, and Delete/Restore for configs work again
@@ -73,6 +129,42 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
   (`stonepi-restore-job`). It used to run inside the Dashboard, which the restore stops, so it
   could be cut off after the apps were stopped. Settings → Backup shows the last restore's result.
   The helper also checks the real path, so `..` can't reach outside the backup folders.
+
+### App versions in this cut
+
+Platform: **0.8.0**
+
+| System (ships with platform) | Version |
+|-----|---------|
+| dashboard | 0.8.0 |
+| auth | 0.8.0 |
+| notify | 0.8.0 |
+| agentlink | 0.8.0 |
+| recover | 0.8.0 |
+| carthing | 0.8.0 |
+
+| Apps | Version |
+|-----|---------|
+| newscast | 0.0.13 |
+| fileserve | 0.0.10 |
+| eventtrakr | 0.0.11 |
+| pinboard | 0.0.10 |
+| studio | 0.0.10 |
+| pricescout | 0.0.10 |
+| sportguide | 0.0.11 |
+| pricewatch | 0.0.9 |
+| library | 0.0.9 |
+| ripple | 0.0.12 |
+| radio | 0.0.11 |
+
+| Packages | Version | Why |
+|----------|---------|-----|
+| stonepi_display | 0.11.0 | the `pocket_tank` and `seasons` savers and widgets, `open:pocket_tank` |
+| stonepi_notify | 0.2.0 | own ntfy server sign-in, named topics, one audible priority for everyday alerts |
+| stonepi_watch | 0.2.0 | network backup status and age for Health |
+| stonepi_contracts | 0.2.2 | the network backup sent and failed alerts |
+
+Unchanged: stonepi_ai 0.2.0, stonepi_audit 0.1.0, stonepi_auth 0.5.0, stonepi_automations 0.1.1, stonepi_browser 0.2.0, stonepi_update 0.1.1, stonepi_vault 0.2.0.
 
 ## 0.7.0 — 2026-11-29
 

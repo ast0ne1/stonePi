@@ -63,6 +63,8 @@ def _load_service_apps() -> tuple[str, ...]:
 APP_CATALOG = _load_catalog()
 APP_IDS = tuple(item["id"] for item in APP_CATALOG if not item.get("ships_with"))
 PLATFORM_APP_IDS = tuple(item["id"] for item in APP_CATALOG if item.get("ships_with") == "platform")
+# In every zip, from the repo root.
+LICENCE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 APP_INCLUDE = (
     "app",
     "requirements.txt",
@@ -76,7 +78,7 @@ APP_INCLUDE = (
 )
 # Plus optional platform services (apps/carthing) that ship with the platform but aren't catalog apps.
 PLATFORM_APP_IDS = PLATFORM_APP_IDS + _load_service_apps()
-PLATFORM_INCLUDE = ("VERSION", "deploy", "packages", "scripts", "README.md", "CHANGELOG.md", *(f"apps/{app_id}" for app_id in PLATFORM_APP_IDS))
+PLATFORM_INCLUDE = (*LICENCE_FILES, "VERSION", "deploy", "packages", "scripts", "README.md", "CHANGELOG.md", *(f"apps/{app_id}" for app_id in PLATFORM_APP_IDS))
 PLATFORM_EXCLUDE_PREFIXES = (
     "deploy/packages/",
 )
@@ -253,6 +255,8 @@ def build_app_zip(app_id: str, out_dir: Path, *, dry_run: bool = False):
     dest = out_dir / f"stonepi-{app_id}-{version}.zip"
     with _open_archive(dest, dry_run) as archive:
         archive.writestr("STONEPI.txt", STONEPI_NOTICE)
+        for name in LICENCE_FILES:
+            add_path(archive, ROOT / name, name)
         for name in APP_INCLUDE:
             source = app_dir / name
             if not source.exists():

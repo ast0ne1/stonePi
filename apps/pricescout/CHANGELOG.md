@@ -1,6 +1,6 @@
 # PriceScout changelog
 
-## Unreleased
+## 0.0.10 — 2026-12-23
 
 ### Fixed
 - A store that publishes several leaflets at once sends one alert ("3 new leaflets from …") instead of one

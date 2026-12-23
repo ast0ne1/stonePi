@@ -1,6 +1,6 @@
 # Changelog — Notify
 
-## Unreleased
+## 0.8.0 — 2026-12-23
 
 ### Added
 - **Car Thing Idle → Pocket Tank** (F32): screensaver style with optional Show time. Full-page widget and **Open Pocket Tank** come from the `stonepi_display` catalog. Preview can watch the live tank; touch and sleep commands go through the panel proxy as JSON.

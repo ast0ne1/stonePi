@@ -76,14 +76,15 @@ Settings → Backup lists **local + USB** snapshots. **Restore** runs `stonepi-r
 ## From a network share on a fresh SD card
 
 1. Install StonePi as in [Granular restore](#granular-restore-preferred) steps 1–3, and copy `backup.key` from your offline copy to `/etc/stonepi/backup.key` (`root`, mode `600`).
-2. Fetch the copy by hand, for example over SMB:
-   `sudo mount -t cifs //SERVER/SHARE /mnt -o username=USER,vers=3.0`
-   `sudo cp /mnt/stonepi/HOSTNAME/stonepi-HOSTNAME-DATE.tar.zst* /root/ && sudo umount /mnt`
+2. Become root for the rest (`/root` is closed to other users): `sudo -i`
+3. Fetch the copy by hand, for example over SMB (it asks for the share's password):
+   `mount -t cifs //SERVER/SHARE /mnt -o username=USER,vers=3.0`
+   `cp /mnt/stonepi/HOSTNAME/stonepi-HOSTNAME-DATE.tar.zst* /root/ && umount /mnt`
    (or `scp`/`sftp` from an SFTP server).
-3. Check it: `cd /root && sha256sum -c stonepi-HOSTNAME-DATE.tar.zst.sha256`.
-4. Unpack it: `sudo mkdir /root/restore && zstd -d -c stonepi-HOSTNAME-DATE.tar.zst | sudo tar -C /root/restore -xf -`
-   (an encrypted `.tar.zst.enc`: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:/etc/stonepi/backup.key -in FILE | zstd -d -c | sudo tar -C /root/restore -xf -`).
-5. `sudo stonepi-restore /root/restore`, then reboot. Set up Network again in the Dashboard if the share's sign-in changed.
+4. Check it: `cd /root && sha256sum -c stonepi-HOSTNAME-DATE.tar.zst.sha256`.
+5. Unpack it: `mkdir /root/restore && zstd -d -c stonepi-HOSTNAME-DATE.tar.zst | tar -C /root/restore -xf -`
+   (an encrypted `.tar.zst.enc`: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:/etc/stonepi/backup.key -in FILE | zstd -d -c | tar -C /root/restore -xf -`).
+6. `stonepi-restore /root/restore`, then `reboot`. Set up Network again in the Dashboard if the share's sign-in changed.
 
 ## Recovery Console (Recover)
 

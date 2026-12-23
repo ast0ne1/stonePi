@@ -191,3 +191,11 @@ Responsive contract and QA viewports: [deploy/responsive-audit.md](deploy/respon
 The Car Thing's Pocket Tank is **[Pocket Tank](https://pocketank.com)** by StratoBuilds, included under the [PolyForm Noncommercial License 1.0.0](apps/carthing/pocket-tank/LICENSE) with its [notices](apps/carthing/pocket-tank/NOTICE). That covers everything in `apps/carthing/pocket-tank/`: you may use, change and share it for any noncommercial purpose; selling it, or something built on it, needs StratoBuilds' written permission.
 
 The Radio skins' authors and sources are in the [Car Thing README](apps/carthing/README.md).
+
+## Licence
+
+StonePi is free software under the [GNU General Public License v3.0](LICENSE): use it, change it and share it, and if you share a changed version, share its source too. It comes with no warranty.
+
+Copyright (C) 2026 Adam Stone.
+
+Parts made by others keep their own terms, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). In particular, **Pocket Tank is for noncommercial use only**.

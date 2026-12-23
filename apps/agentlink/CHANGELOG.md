@@ -1,5 +1,9 @@
 # Changelog — AgentLink
 
+## 0.8.0 — 2026-12-23
+
+No changes of its own; the version follows the platform.
+
 ## 0.7.0 — 2026-11-29
 
 ### Changed

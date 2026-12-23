@@ -1,6 +1,6 @@
 # Changelog — Recover
 
-## Unreleased
+## 0.8.0 — 2026-12-23
 
 ### Added
 - **Backup in progress** page (no sign-in), with a progress bar and the current step, while a backup has the apps paused; it returns to the

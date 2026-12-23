@@ -1,6 +1,6 @@
 # Changelog — Dashboard
 
-## Unreleased
+## 0.8.0 — 2026-12-23
 
 ### Added
 - Settings → Backup: **Check** beside each copy on the share downloads it, proves it can be restored
