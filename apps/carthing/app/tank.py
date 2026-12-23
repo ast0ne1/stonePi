@@ -175,6 +175,8 @@ def _watch_loop() -> None:
     global _ping_misses
     while not _stop.wait(2.0):
         with _lock:
+            if _stop.is_set():  # stopped while this waited for the lock: don't start it again
+                return
             alive = _proc is not None and _proc.poll() is None
             if ping().get("ok"):
                 _ping_misses = 0

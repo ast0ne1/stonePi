@@ -89,8 +89,42 @@ EOF
   exit 1
 }
 
+# While the apps are stopped this marker tells Recover ("Backup in progress") and the
+# failover monitor that it's on purpose. Both ignore it once this process is gone or it is
+# 30 minutes old, so a stuck backup still looks like a problem.
+BACKUP_MARK="${STONEPI_BACKUP_MARK:-/run/stonepi-backup.running}"
+
+# How long the last pause took: Recover's progress bar goes by it.
+PAUSE_FILE="${STONEPI_BACKUP_PAUSE_FILE:-/var/lib/stonepi/last-backup-pause.txt}"
+MARK_STARTED=""
+MARK_STEP=""
+
+mark_apps_stopping() {
+  MARK_STARTED="$(date +%s)"
+  mark_step stopping
+}
+
+mark_step() {
+  MARK_STEP="$1"
+  printf 'STARTED=%s\nPID=%s\nKIND=%s\nSTEP=%s\n' "$MARK_STARTED" "$$" "$MODE" "$MARK_STEP" > "$BACKUP_MARK.tmp" 2>/dev/null \
+    && chmod 644 "$BACKUP_MARK.tmp" && mv -f "$BACKUP_MARK.tmp" "$BACKUP_MARK" || true
+}
+
 restart_apps() {
   systemctl start $APPS || true
+  [[ -f "$BACKUP_MARK" ]] || return 0
+  # Keep the marker until the Dashboard answers, so visitors go straight back to it.
+  local waited=0
+  while (( waited < 60 )); do
+    curl -fsS --max-time 2 http://127.0.0.1:8010/healthz >/dev/null 2>&1 && break
+    sleep 1
+    waited=$((waited + 1))
+  done
+  rm -f "$BACKUP_MARK"
+  # Only a pause that got through every step says anything about the next one.
+  if [[ "$MARK_STEP" == "starting" ]]; then
+    { echo "SECONDS=$(( $(date +%s) - MARK_STARTED ))" > "$PAUSE_FILE" && chmod 644 "$PAUSE_FILE"; } 2>/dev/null || true
+  fi
 }
 
 mkdir -p "$(dirname "$LOG")"
@@ -295,7 +329,8 @@ ensure_backup_key() {
   fi
   mkdir -p "$(dirname "$BACKUP_KEY_FILE")"
   umask 077
-  openssl rand -out "$BACKUP_KEY_FILE" 32 || fail "Could not create backup key"
+  # Hex, not raw bytes: openssl reads a key file only up to the first newline or NUL.
+  openssl rand -hex -out "$BACKUP_KEY_FILE" 32 || fail "Could not create backup key"
   chmod 600 "$BACKUP_KEY_FILE"
   chown root:root "$BACKUP_KEY_FILE" 2>/dev/null || true
   log "Created $BACKUP_KEY_FILE — keep an offline copy for SD-card disaster recovery"
@@ -332,9 +367,11 @@ encrypt_sensitive_in_stamp() {
 }
 
 log "Applications stopping"
+mark_apps_stopping
 systemctl stop $APPS
 
 log "SQLite databases backing up"
+mark_step databases
 backup_sqlite /var/lib/stonepi/auth/users.sqlite "$STAMP_DIR/databases/users.sqlite"
 backup_sqlite /var/lib/stonepi/newscast/newscast.sqlite "$STAMP_DIR/databases/newscast.sqlite"
 backup_sqlite /var/lib/stonepi/fileserve/fileserve.sqlite "$STAMP_DIR/databases/fileserve.sqlite"
@@ -345,6 +382,7 @@ backup_sqlite /var/lib/stonepi/radio/radio.sqlite "$STAMP_DIR/databases/radio.sq
 backup_sqlite /var/lib/stonepi/pinboard/pinboard.sqlite "$STAMP_DIR/databases/pinboard.sqlite"
 
 log "Application data copying"
+mark_step data
 # Library ZIM files are re-downloadable and can be 100+ GB: never in the per-run copy.
 # (The opt-in content backup copies them once into a shared store — see below.)
 # AgentLink's speech models and voices are re-downloadable too (stonepi-speech-setup),
@@ -355,6 +393,7 @@ rsync -a --delete --exclude '/library/zim/' --exclude '.partial/' \
 rsync -a /opt/stonepi/ "$STAMP_DIR/system/opt-stonepi/" --exclude '.venv' --exclude '__pycache__' || fail "Application code copy failed"
 
 log "Configuration copying"
+mark_step settings
 # Exclude backup.key so a stolen USB stick cannot unwrap the encrypted secrets below.
 rsync -a /etc/stonepi/ "$STAMP_DIR/config/stonepi/" --exclude 'backup.key'
 rsync -a /etc/nginx/sites-available/stonepi "$STAMP_DIR/config/nginx-stonepi" || true
@@ -366,6 +405,12 @@ dpkg --get-selections > "$STAMP_DIR/manifests/dpkg-selections.txt"
 systemctl list-unit-files 'stonepi*' > "$STAMP_DIR/manifests/units.txt"
 rsync -a /etc/systemd/system/stonepi-kiwix.service.d/ "$STAMP_DIR/config/systemd/stonepi-kiwix.service.d/" 2>/dev/null || true
 grep -- '# stonepi-library' /etc/fstab > "$STAMP_DIR/manifests/fstab-library.txt" 2>/dev/null || true
+
+# Everything live is copied; the rest works on the copy, so the apps don't have to wait for it.
+log "Applications restarting"
+mark_step starting
+restart_apps
+trap - EXIT
 
 log "Encrypting vault key and config secrets"
 encrypt_sensitive_in_stamp
@@ -422,9 +467,6 @@ EOF
 write_stamp "$STAMP" < "$STAMP_DIR/backup-info.txt"
 
 log "Backup verified"
-log "Applications restarting"
-restart_apps
-trap - EXIT
 fi  # USB_SOURCE == full
 
 # Library content (opt-in, USB only). Runs after apps restart so downtime is

@@ -50,12 +50,30 @@ def _ago(stamp: str) -> str:
     return f"{hours // 24} d ago"
 
 
+def _local(stamp: str) -> str:
+    """A stored UTC time as the Pi's local time, for reading."""
+    try:
+        when = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return str(stamp)[:19].replace("T", " ")
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _nobody_chose(item: dict[str, Any]) -> bool:
+    """An alert no one has ticked: nothing was sent, and nothing went wrong."""
+    return item.get("channel") == "ntfy" and item.get("deliveries") == []
+
+
 def _last_delivery() -> dict[str, Any] | None:
     """Newest phone-alert delivery attempt (not TRMNL, not 'alerts off')."""
     import stonepi_notify
 
     for item in stonepi_notify.load_history(limit=50):
         if item.get("channel") != "ntfy" or str(item.get("message") or "").startswith("ntfy disabled"):
+            continue
+        if _nobody_chose(item):
             continue
         deliveries = item.get("deliveries")
         sent = sum(1 for d in deliveries or [] if d.get("ok")) if deliveries is not None else None
@@ -180,7 +198,11 @@ def history_page(request: Request):
     user, denied = _admin(request, "/history", "history")
     if denied is not None:
         return denied
-    return _render(request, "history.html", "history", user, {"history": stonepi_notify.load_history(limit=60)})
+    history = [
+        {**item, "when": _local(item.get("at") or ""), "nobody": _nobody_chose(item)}
+        for item in stonepi_notify.load_history(limit=60)
+    ]
+    return _render(request, "history.html", "history", user, {"history": history})
 
 
 @router.get("/about", response_class=HTMLResponse)
@@ -235,6 +257,17 @@ def _signin(form, ntfy: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str],
     return updates, secrets, ""
 
 
+def _signin_server(ntfy: dict[str, Any], server: str, *, proven: bool) -> dict[str, str]:
+    """Which server the saved sign-in belongs to, so moving server (e.g. back to ntfy.sh) never
+    sends it to the new one. ``proven``: it was just entered for, or checked on, ``server``."""
+    if proven:
+        return {"signin_server": server}
+    old = str(ntfy.get("server") or NTFY_SH).rstrip("/")
+    if old == server:
+        return {}
+    return {"signin_server": str(ntfy.get("signin_server") or old)}
+
+
 def _check(server: str, updates: dict[str, Any], secrets: dict[str, str]) -> dict[str, Any]:
     """Send the connection check with the sign-in as it will be saved."""
     import stonepi_notify
@@ -260,24 +293,26 @@ async def alerts_connect(request: Request):
     if bail is not None:
         return bail
     own = str(form.get("server_choice") or "ntfysh") == "own"
+    ntfy = stonepi_notify.load_destinations().get("ntfy") or {}
     if not own:
-        stonepi_notify.save_destinations({"ntfy": {"enabled": True, "server": NTFY_SH}})
+        stonepi_notify.save_destinations(
+            {"ntfy": {"enabled": True, "server": NTFY_SH, **_signin_server(ntfy, NTFY_SH, proven=False)}}
+        )
         return _back(msg="Phone alerts are on. Next, choose which alerts are allowed.", anchor="choose")
     server = str(form.get("server") or "").strip().rstrip("/")
     if not server.startswith(("https://", "http://")):
         return _back(err="Enter your ntfy server address, e.g. https://ntfy.example.com.")
-    ntfy = stonepi_notify.load_destinations().get("ntfy") or {}
     updates, secrets, problem = _signin(form, ntfy)
     if problem:
         return _back(err=problem)
     result = _check(server, updates, secrets)
     if not result.get("ok"):
         # Keep the address and username for the next try; passwords are never kept unchecked.
-        stonepi_notify.save_destinations({"ntfy": {"server": server, **updates}})
+        stonepi_notify.save_destinations({"ntfy": {"server": server, **updates, **_signin_server(ntfy, server, proven=False)}})
         return _back(err=f"Not turned on: {result.get('message')}")
     if not _save_secrets(secrets):
         return _back(err=SECRET_NOT_SAVED)
-    stonepi_notify.save_destinations({"ntfy": {"enabled": True, "server": server, **updates}})
+    stonepi_notify.save_destinations({"ntfy": {"enabled": True, "server": server, **updates, **_signin_server(ntfy, server, proven=True)}})
     return _back(msg=f"Connected to {server}. Next, choose which alerts are allowed.", anchor="choose")
 
 
@@ -307,6 +342,7 @@ async def alerts_connection(request: Request):
             "ntfy": {
                 "server": server,
                 **updates,
+                **_signin_server(ntfy, server, proven=bool(secrets) or stonepi_notify.is_own_server(server)),
                 "household_topic": str(form.get("household_topic") or "").strip(),
                 "default_priority": str(form.get("default_priority") or "3"),
             }

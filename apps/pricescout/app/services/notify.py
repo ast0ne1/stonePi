@@ -62,14 +62,15 @@ def emit_publication_released(
     *,
     store_name: str,
     source_id: str,
-    catalog_id: str,
+    catalog_ids: list[str],
     url: str | None = None,
     offer_count: int | None = None,
 ) -> bool:
     try:
         from stonepi_contracts import EventEnvelope, emit_event
 
-        summary = f"New leaflet from {store_name}"
+        many = len(catalog_ids) > 1
+        summary = f"{len(catalog_ids)} new leaflets from {store_name}" if many else f"New leaflet from {store_name}"
         if offer_count:
             summary = f"{summary} · {offer_count} offers"
         return emit_event(
@@ -80,9 +81,14 @@ def emit_publication_released(
                 summary=summary[:500],
                 severity="info",
                 audience="household",
-                dedupe_key=f"pricescout:publication:{source_id}:{catalog_id}",
+                dedupe_key=f"pricescout:publication:{source_id}:{'+'.join(catalog_ids)}"[:200],
                 url=url,
-                data={"source_id": source_id, "catalog_id": catalog_id, "store": store_name},
+                data={
+                    "source_id": source_id,
+                    "catalog_id": catalog_ids[0],
+                    "catalog_ids": catalog_ids,
+                    "store": store_name,
+                },
             )
         )
     except Exception:
@@ -96,7 +102,9 @@ def note_source_catalogs(
     *,
     store_name: str | None = None,
 ) -> dict:
-    """Track catalog ids after a refresh; emit for newly seen publications.
+    """Track catalog ids after a refresh; send one alert for all newly seen ones.
+
+    A store often publishes several leaflets at once; one alert each looked like duplicates.
 
     First observation for a source seeds silently (avoids a flood on first install).
     """
@@ -107,14 +115,6 @@ def note_source_catalogs(
     seen = _load_seen()
     previous = set(seen.get(source_id) or [])
     name = (store_name or source_id).strip() or source_id
-    # Prefer dealer catalog_url from any row
-    sample_url = None
-    for row in rows:
-        url = (row.get("catalog_url") or "").strip()
-        if url:
-            sample_url = url
-            break
-
     if not previous:
         seen[source_id] = sorted(catalogs)
         _save_seen(seen)
@@ -122,17 +122,19 @@ def note_source_catalogs(
 
     fresh = catalogs - previous
     notified = 0
-    for cid in sorted(fresh):
+    if fresh:
+        new_rows = [row for row in rows if _catalog_id_from_row(row) in fresh]
+        url = next((u for row in new_rows if (u := (row.get("catalog_url") or "").strip())), None)
         if emit_publication_released(
             store_name=name,
             source_id=source_id,
-            catalog_id=cid,
-            url=sample_url,
-            offer_count=len(rows),
+            catalog_ids=sorted(fresh),
+            url=url,
+            offer_count=len(new_rows),
         ):
-            notified += 1
-    merged = previous | catalogs
-    # Cap history so prefs stay small
-    seen[source_id] = sorted(merged)[-40:]
+            notified = 1
+    # Cap history so prefs stay small, but never forget a current leaflet: it would alert again.
+    older = sorted(previous - catalogs)[-max(0, 40 - len(catalogs)):] if len(catalogs) < 40 else []
+    seen[source_id] = sorted(catalogs | set(older))
     _save_seen(seen)
     return {"new": len(fresh), "seeded": False, "notified": notified, "catalogs": len(catalogs)}

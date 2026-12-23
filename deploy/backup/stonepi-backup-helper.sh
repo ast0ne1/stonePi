@@ -225,7 +225,8 @@ PY
     KIND="${2:-local}"
     case "$KIND" in
       local)
-        systemctl start stonepi-local-backup.service
+        # Never wait: the backup stops the Dashboard, which is waiting for this answer.
+        systemctl start --no-block stonepi-local-backup.service
         echo "started=stonepi-local-backup"
         ;;
       usb)
@@ -509,6 +510,13 @@ EOF
           > "$NETWORK_RESTORE_STAMP.tmp" )
       mv -f "$NETWORK_RESTORE_STAMP.tmp" "$NETWORK_RESTORE_STAMP"
     }
+    # Shares its download folder with stonepi-restore-drill --network: one at a time.
+    mkdir -p /run/lock
+    exec 8>/run/lock/stonepi-network-restore.lock
+    if ! flock -n 8; then
+      restore_stamp failed "A copy from the share is being checked; restore again when that's done"
+      exit 1
+    fi
     restore_stamp running "Downloading and checking"
     trap 'rc=$?; rm -rf /var/backups/stonepi/network-restore; if (( rc != 0 )); then restore_stamp failed "${RESTORE_REASON:-Restore failed; see journalctl -u stonepi-network-restore}"; fi' EXIT
     if ! FETCHED="$(/usr/local/sbin/stonepi-network-backup --fetch "$NAME_ARG" 2>"$NETWORK_RESTORE_STAMP.err")"; then
@@ -621,7 +629,7 @@ PY
     cat > "$NGINX_FAILOVER" <<'EOF'
 # StonePi failover mode — / goes to recover when dashboard stack is unhealthy.
 location = / {
-    return 302 /recover/;
+    return 302 /recover/backup-progress;
 }
 EOF
     nginx -t && systemctl reload nginx

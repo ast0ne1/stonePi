@@ -40,6 +40,14 @@ if [[ "$NETWORK" == "1" ]]; then
       exit 1
     fi
   done
+  # The download folder is shared with network-restore (stonepi-backup-helper): one at a time,
+  # or the first to finish would delete the other's copy.
+  mkdir -p /run/lock
+  exec 8>/run/lock/stonepi-network-restore.lock
+  if ! flock -n 8; then
+    echo "Another copy from the share is being checked or restored; try again when it's done" >&2
+    exit 1
+  fi
   if [[ -z "$NETWORK_NAME" ]]; then
     NETWORK_NAME="$(/usr/local/sbin/stonepi-network-backup --list | python3 -c '
 import json, sys

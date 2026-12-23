@@ -301,6 +301,14 @@ document.querySelectorAll("form").forEach((form) => {
   });
 });
 
+// Run now stops the Dashboard, perhaps before it answers: remember here who started the backup,
+// so the waiting page returns to Settings → Backup. Registered after data-confirm: a submit that
+// is still waiting for its confirmation is already prevented.
+document.querySelector('form[action="/settings/backup/run-local"]')?.addEventListener("submit", (event) => {
+  if (event.defaultPrevented) return;
+  document.cookie = "stonepi_backup_started=1; path=/; max-age=900; samesite=lax";
+});
+
 (function vaultPage() {
   const page = document.querySelector("[data-vault]");
   if (!page) return;
@@ -2400,4 +2408,33 @@ if (settingsShell) {
     page.querySelector("[data-ai-state-input]").value = JSON.stringify(state);
   });
   renderAll();
+})();
+
+// Settings → Backup: follow a running check and show its result in place.
+(() => {
+  const box = document.querySelector("[data-backup-check]");
+  if (!box || box.dataset.state !== "running") return;
+  const text = box.querySelector("[data-backup-check-text]");
+  const dot = box.querySelector("[data-backup-check-dot]");
+  const finish = (state, message) => {
+    clearInterval(timer);
+    box.dataset.state = state;
+    dot.className = "dot " + state;
+    text.textContent = message;
+    document.querySelectorAll("[data-backup-check-start]").forEach((btn) => { btn.disabled = false; });
+  };
+  const timer = setInterval(async () => {
+    try {
+      const res = await fetch("/settings/backup/job-status?id=" + encodeURIComponent(box.dataset.backupCheck), { credentials: "same-origin", cache: "no-store" });
+      if (res.status === 404) {
+        finish("warn", "The Dashboard restarted during the check. Refresh this page to see the last result.");
+        return;
+      }
+      if (!res.ok) return;
+      const check = (await res.json()).check;
+      if (check && check.state !== "running") finish(check.state, check.text);
+    } catch (err) {
+      // Dashboard briefly unreachable: try again on the next tick.
+    }
+  }, 3000);
 })();

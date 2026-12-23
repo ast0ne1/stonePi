@@ -8,7 +8,10 @@
   **access token** (Vault: `STONEPI_NTFY_PASSWORD`, `STONEPI_NTFY_TOKEN`). Turning on and saving
   under Advanced first send one silent check to `stonepi-check`; a refused sign-in (401), missing
   write access (403) or unreachable server is explained and nothing is saved. The page shows the
-  access rule StonePi's account needs (`ntfy access <user> 'stonepi-*' write-only`).
+  access rule StonePi's account needs (`ntfy access <user> 'stonepi-*' write-only`). The sign-in is
+  only ever sent to the server it was set up for, so going back to ntfy.sh doesn't send it there. An
+  address that redirects without passing the message on (often `http://` for an `https://` server)
+  fails the check and names the address to use.
 - **`/api/me/subscription` takes a `topic`** on your own server: `stonepi-` plus letters, numbers,
   `-` and `_` (64 characters in all), not someone else's, and checked by sending to it before it's
   kept. **New topic** (random) stays for ntfy.sh only. Subscriptions remember the server their topic
@@ -23,6 +26,8 @@
   switch stays on, with a separate **Show it on the screensaver too**.
 
 ### Fixed
+- An alert no one has chosen is no longer shown as failed: History says it wasn't sent and why, and Phone alerts and the Dashboard don't warn about it. History shows local time instead of UTC.
+- Everyday alerts (reminders, new notices, leaflets) make a sound: they went out at ntfy's low priority, which is silent. Quiet hours still silence them.
 - **Turn phone alerts off** asks before it does it, as intended (B20).
 - **Car Thing buttons that ask first** (B19): **Re-pair**, **Disconnect Spotify**, and **Delete** and
   **Restore** for configs answered "Unknown action." and did nothing. The confirm sheet (and the

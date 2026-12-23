@@ -578,6 +578,25 @@ def own_server(monkeypatch):
     return box
 
 
+def test_back_to_ntfy_sh_keeps_the_own_servers_sign_in_away(own_server):
+    own = "https://ntfy.home.example"
+    own_server["secrets"]["STONEPI_NTFY_PASSWORD"] = "s3cret"
+    for signed in (own, ""):  # "" = connected before StonePi kept which server a sign-in is for
+        for path, form in (
+            ("/alerts/connect", {"server_choice": "ntfysh"}),
+            ("/alerts/connection", {"action": "save", "server": "https://ntfy.sh", "auth": "password", "username": "stonepi"}),
+        ):
+            stonepi_notify.save_destinations({"ntfy": {
+                "enabled": True, "server": own, "auth": "password", "username": "stonepi", "signin_server": signed}})
+            _post(admin(), path, **form)
+            ntfy = stonepi_notify.load_destinations()["ntfy"]
+            assert ntfy["server"] == "https://ntfy.sh" and ntfy["signin_server"] == own
+            assert stonepi_notify.auth_header(ntfy, password="s3cret") is None
+    _post(admin(), "/alerts/connection", action="save", server=own, auth="password", username="stonepi")
+    ntfy = stonepi_notify.load_destinations()["ntfy"]
+    assert stonepi_notify.auth_header(ntfy, password="s3cret").startswith("Basic ")
+
+
 def test_connect_own_server_with_username_and_password(own_server):
     stonepi_notify.save_destinations({"ntfy": {"enabled": False}})
     r = _post(admin(), "/alerts/connect", server_choice="own", server="https://ntfy.home.example/",
@@ -741,3 +760,21 @@ def test_admin_test_skips_a_topic_from_the_old_server(fresh):
     r = _post(admin(), "/alerts/test")
     assert "err=" in r.headers["location"]
     assert not any(m.get("event_id") == "notify.test" for m in fresh["sent"])
+
+
+def test_an_alert_no_one_chose_is_not_a_failure():
+    from datetime import datetime
+
+    from app.phone_alerts import _local
+
+    stonepi_notify.save_destinations({"ntfy": {"enabled": True, "household_topic": ""}})
+    stonepi_notify.save_prefs({"events": {"system.network_backup_sent": True}})
+    stonepi_notify.append_history(channel="ntfy", ok=False, title="Network backup sent",
+                                  message="No one is subscribed to this alert.", deliveries=[])
+    assert "Last alert failed" not in admin().get("/alerts").text
+    assert admin().get("/api/admin/summary").json()["alerts"]["needs_attention"] is False
+    html = admin().get("/history").text
+    assert "Not sent: no one has chosen this alert." in html and "✕" not in html
+    # Times are shown in the Pi's own timezone.
+    stamp = "2026-12-23T08:24:17+00:00"
+    assert _local(stamp) == datetime.fromisoformat(stamp).astimezone().strftime("%Y-%m-%d %H:%M:%S")

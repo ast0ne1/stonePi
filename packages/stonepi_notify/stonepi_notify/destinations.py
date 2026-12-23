@@ -54,6 +54,8 @@ def _default() -> dict[str, Any]:
             # Sign-in for your own server; the password or token itself is in the Vault.
             "auth": "token",
             "username": "",
+            # The server that sign-in belongs to ("" = saved before this was kept: any).
+            "signin_server": "",
         },
         "trmnl": {
             "enabled": False,
@@ -97,6 +99,7 @@ def load_destinations() -> dict[str, Any]:
         ntfy["default_priority"] = 3
     ntfy["auth"] = ntfy.get("auth") if ntfy.get("auth") in NTFY_AUTH_METHODS else "token"
     ntfy["username"] = str(ntfy.get("username") or "").strip()[:64]
+    ntfy["signin_server"] = str(ntfy.get("signin_server") or "").strip().rstrip("/")[:300]
 
     trmnl = cfg["trmnl"]
     trmnl["enabled"] = bool(trmnl.get("enabled"))

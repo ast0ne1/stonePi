@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Backup in progress · StonePi{% endblock %}
+{% block body_class %}login-body{% endblock %}
+{% block body %}
+<noscript><meta http-equiv="refresh" content="15" /></noscript>
+<div class="login-shell">
+  <main class="card login-card" data-backup-wait="{{ back_to }}">
+    <h1>Backup in progress</h1>
+    <p class="lede">StonePi pauses its apps while it copies their data, usually for a couple of minutes.</p>
+    <div class="backup-bar" role="progressbar" aria-label="Backup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress.percent }}" data-backup-bar>
+      <span style="width: {{ progress.percent }}%" data-backup-fill></span>
+    </div>
+    <p class="backup-step" role="status" data-backup-step>{{ progress.step }}</p>
+    <p class="hint">This page goes back to {{ 'your backups' if started_here else 'the Dashboard' }} by itself. Nothing is wrong, and there's nothing you need to do.</p>
+    <p class="hint"><a href="./">Open Recover</a></p>
+  </main>
+</div>
+{% endblock %}

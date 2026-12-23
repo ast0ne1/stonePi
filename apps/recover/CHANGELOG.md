@@ -2,9 +2,17 @@
 
 ## Unreleased
 
+### Added
+- **Backup in progress** page (no sign-in), with a progress bar and the current step, while a backup has the apps paused; it returns to the
+  Dashboard by itself, or to Settings → Backup if you started the backup there. Recover's home says a backup is running, shows the apps as paused, and refuses
+  restart, stop, restore and reboot until it's done (30 minutes at most) (B22).
+
 ### Changed
 - A failed restore says why, and whether everything was put back as it was (restores now check the
   backup first and keep a safety copy). Restores may take up to 30 minutes instead of 10.
+
+### Fixed
+- Failover showed as "On" for good after its first use, even once it had cleared.
 
 ## 0.7.0 — 2026-11-29
 

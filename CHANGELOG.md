@@ -46,6 +46,10 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
   adds the `seasons` saver options (off by default) and the `seasons` widget.
 
 ### Changed
+- **A backup no longer looks like a breakdown:** while one has the apps paused, visitors see "Backup in
+  progress" with a progress bar and go back to the Dashboard by themselves, failover waits (up to 30 minutes), and Recover
+  says so and switches off restart, stop, restore and reboot (B22). The apps also start again sooner,
+  before secrets are encrypted and the Library's packages download.
 - **Notify → Car Thing → Idle** is simpler: plain times, one Screensaver section, and a switch for each
   optional part that shows its settings only while on.
 - **Backups:** network sign-in in `/etc/stonepi/backup-network/` is encrypted in backups like the
@@ -53,6 +57,10 @@ Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__ver
 - **Install:** adds `cifs-utils`, `sshfs`, `zstd`, `gcc` and `make`.
 
 ### Fixed
+- **Backup key strength:** new installs make `backup.key` as text. The old random-bytes key could contain
+  a newline or zero byte, and `openssl` ignores everything after the first one, which left some keys very
+  short. Existing keys are not changed; `deploy/backup/RESTORE.md` says how to check and replace one.
+- **Restore copies every file:** one with the same size and modified second as the live copy could be skipped.
 - **Restore** also stops and starts the Car Thing and AgentLink and resets who owns their files (on a
   new card they could end up unreadable), no longer lets an old database log overwrite restored data, and
   keeps the current web server settings if the backup's don't work. Services that were switched off stay

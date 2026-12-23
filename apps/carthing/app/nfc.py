@@ -436,8 +436,19 @@ def open_serial(path: str, baud: int) -> int:
         fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     except OSError as exc:
         if exc.errno in (errno.EACCES, errno.EPERM):
-            raise NfcError(f"can't read {path} (is the udev rule installed?)") from exc
+            raise NfcError(f"can't read {path} (is stonepi-carthing in the dialout group?)") from exc
         raise NfcError(f"can't open {path}: {exc.strerror}") from exc
+    try:
+        _raw_mode(fd, baud)
+    except (termios.error, OSError) as exc:  # unplugged between the open and here
+        os.close(fd)
+        raise NfcError(f"can't set up {path}: {exc}") from exc
+    return fd
+
+
+def _raw_mode(fd: int, baud: int) -> None:
+    import termios
+
     speed = termios.B115200 if baud == 115200 else termios.B9600
     attr = termios.tcgetattr(fd)
     attr[0] = 0
@@ -450,7 +461,6 @@ def open_serial(path: str, baud: int) -> int:
     attr[6][termios.VTIME] = 0
     termios.tcsetattr(fd, termios.TCSANOW, attr)
     termios.tcflush(fd, termios.TCIOFLUSH)
-    return fd
 
 
 class SerialLink:
@@ -469,7 +479,7 @@ class SerialLink:
             import termios
 
             termios.tcflush(self.fd, termios.TCIFLUSH)
-        except (ImportError, OSError):
+        except Exception:  # noqa: BLE001 - termios.error isn't an OSError; a dead port fails the write below
             pass
         try:
             os.write(self.fd, WAKE + frame_for(payload))
@@ -672,7 +682,10 @@ class Reader:
                         self._stop.wait(0.4)
                         continue
                     next_scan = now + RESCAN_S
-                    link = self._claim()
+                    try:
+                        link = self._claim()
+                    except Exception:  # noqa: BLE001 - a board unplugged mid-probe must not end the thread
+                        logger.exception("NFC reader: couldn't probe the port, trying again")
                     if link is None:
                         continue
                 try:

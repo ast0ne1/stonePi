@@ -281,6 +281,15 @@ def test_quiet_hours_outside_window_rings(sent):
     assert sent[0]["priority"] == 3
 
 
+@pytest.mark.parametrize("severity", ["info", "success", "warning", "critical"])
+def test_every_alert_makes_a_sound_outside_quiet_hours(sent, severity):
+    _approve("studio.site_published")
+    _subscribe(ALICE, "studio.site_published", quiet=QUIET)
+    event = _event("studio.site_published", severity=severity)
+    stonepi_notify.ingest_event(event, now=NOON)
+    assert sent[0]["priority"] >= 3
+
+
 def test_quiet_hours_is_per_person(sent):
     _approve("studio.site_published")
     alice = _subscribe(ALICE, "studio.site_published", quiet=QUIET)

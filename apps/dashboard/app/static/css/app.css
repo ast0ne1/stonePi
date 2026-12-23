@@ -992,6 +992,9 @@ pre {
   .vault-row > form {
     margin-left: auto;
   }
+  .vault-row > form + form {
+    margin-left: 0;
+  }
 }
 .vault-row-text {
   display: flex;
@@ -1642,6 +1645,7 @@ a.chip-btn.is-active:visited {
 .backup-dest-head .pill {
   margin: 0;
 }
+.backup-check { overflow-wrap: anywhere; }
 .backup-dest-line {
   margin: 0;
   overflow-wrap: anywhere;
@@ -1663,6 +1667,7 @@ a.chip-btn.is-active:visited {
   min-width: 0;
 }
 .net-protocol legend {
+  padding: 0;
   font-weight: 600;
   margin-bottom: 6px;
 }
@@ -1678,6 +1683,21 @@ a.chip-btn.is-active:visited {
 .net-protocol:has(#net-proto-sftp:checked) .net-smb-only {
   display: none;
 }
+.net-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.net-head .section-heading, .net-head .pill { margin: 0; }
+.net-summary { display: grid; gap: 8px; margin: 0; }
+.net-summary > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+.net-summary dt { color: var(--muted); }
+.net-summary dd { margin: 0; overflow-wrap: anywhere; }
+.net-settings > summary, .net-more > summary { cursor: pointer; font-weight: 500; min-height: 44px; display: list-item; line-height: 44px; }
+.net-settings-body { padding-top: var(--space-2); }
+.net-fields h3 { margin: 8px 0 0; }
+.net-fields .muted { margin: 0; }
+.net-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px; }
+.net-grid input, .net-grid select { width: 100%; min-width: 0; }
+.net-actions { margin-top: 0; }
+.net-settings-body .row-actions { align-items: center; }
+.net-settings-body .row-actions .muted { margin: 0; }
 .net-pubkey {
   width: 100%;
   font-family: var(--font-mono, monospace);

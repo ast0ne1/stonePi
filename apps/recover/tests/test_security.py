@@ -104,6 +104,22 @@ def test_logout_and_restore_require_csrf(client, tmp_path, monkeypatch):
     assert client.ran == [[recover.HELPER, "restore", str(local.resolve())]]
 
 
+def test_failed_restore_says_why(client, tmp_path, monkeypatch):
+    _login(client)
+    local = tmp_path / "current"
+    local.mkdir()
+    reason = tmp_path / "reason"
+    reason.write_text("This backup didn't pass its check & nothing was changed\n", encoding="utf-8")
+    monkeypatch.setattr(recover, "LOCAL_BACKUP_DIR", local)
+    monkeypatch.setattr(recover, "RESTORE_REASON_FILE", reason)
+    monkeypatch.setattr(recover, "_run", lambda cmd, timeout=30: (1, "OK: 8 databases open"))
+    data = {"path": str(local), "csrf_token": client.cookies.get(recover.CSRF_COOKIE)}
+    where = client.post("/restore", data=data, follow_redirects=False).headers["location"]
+    assert where == "./?err=This+backup+didn%27t+pass+its+check+%26+nothing+was+changed"
+    reason.unlink()
+    assert "OK%3A+8" in client.post("/restore", data=data, follow_redirects=False).headers["location"]
+
+
 def test_login_rate_limited_per_ip(client):
     for _ in range(recover.LOGIN_MAX_FAILURES_PER_IP):
         assert _login(client, "wrong").status_code == 401

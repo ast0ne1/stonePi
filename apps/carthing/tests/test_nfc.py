@@ -276,3 +276,23 @@ def test_panel_js_opens_spotify_from_the_tag(monkeypatch):
     assert 'ev.open === "music"' in js
     assert 'ev.done === "nfc"' in js
     assert 'function openMusic() {\n    if (!allowed("open:music")) return;' in js
+
+
+def test_a_board_unplugged_mid_probe_does_not_end_the_reader():
+    reader = nfc.Reader()
+    calls = []
+
+    def claim():
+        calls.append(1)
+        if len(calls) > 1:
+            reader._stop.set()
+            return None
+        raise RuntimeError("termios.error: (5, 'Input/output error')")
+
+    reader._claim = claim
+    real, nfc.RESCAN_S = nfc.RESCAN_S, 0
+    try:
+        reader._run()
+    finally:
+        nfc.RESCAN_S = real
+    assert len(calls) == 2

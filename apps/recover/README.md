@@ -45,7 +45,7 @@ When the portal itself is broken there is no Dashboard to fix it from. Recover i
 |-------|-------|
 | Unit | `deploy/systemd/stonepi-recover.service` — runs as root on `0.0.0.0:8099` |
 | Firewall | `deploy/nftables/stonepi.nft` allows TCP 8099 (see [SECURITY.md](../../deploy/SECURITY.md)) |
-| Failover | the failover monitor + nginx `@dashboard_down` send `/` to `/recover/` while Dashboard is down |
+| Failover | the failover monitor + nginx `@dashboard_down` send `/` to `/recover/backup-progress` while Dashboard is down: a "Backup in progress" page during a backup, otherwise on to `/recover/` |
 | Releases | no zip of its own — ships inside `stonepi-platform-<version>.zip` (catalog `ships_with: platform`). A Dashboard platform install overlays `apps/recover`. |
 | Version | `__version__` in `app/__init__.py`; tracks the platform version (system app) |
 

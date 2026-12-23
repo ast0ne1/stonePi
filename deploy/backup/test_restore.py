@@ -31,10 +31,11 @@ if WINDOWS and not Path(BASH).exists():
 RSYNC_STAND_IN = r'''
 import fnmatch, os, shutil, sys
 from pathlib import Path
-args, delete, excl, dirs = sys.argv[1:], False, [], []
+args, delete, always, excl, dirs = sys.argv[1:], False, False, [], []
 while args:
     a = args.pop(0)
     if a == "--delete": delete = True
+    elif a == "--ignore-times": always = True
     elif a == "--exclude": excl.append(args.pop(0))
     elif not a.startswith("-"): dirs.append(Path(a))
 src, dst = dirs
@@ -44,6 +45,10 @@ def skipped(rel, is_dir):
         q = p.rstrip("/")
         if (rel == q[1:]) if q.startswith("/") else fnmatch.fnmatch(rel.rsplit("/", 1)[-1], q): return True
     return False
+def same(a, b):  # like rsync: same size and same second means "unchanged"
+    if always or not b.exists(): return False
+    x, y = os.stat(a), os.stat(b)
+    return x.st_size == y.st_size and int(x.st_mtime) == int(y.st_mtime)
 def sync(rel):
     s, d = src / rel, dst / rel
     d.mkdir(parents=True, exist_ok=True)
@@ -53,7 +58,7 @@ def sync(rel):
         names.add(e.name)
         if skipped(r, e.is_dir()): continue
         if e.is_dir(): sync(r)
-        else: shutil.copy2(e.path, d / e.name)
+        elif not same(e.path, d / e.name): shutil.copy2(e.path, d / e.name)
     if delete:
         for e in list(os.scandir(d)):
             r = f"{rel}/{e.name}".lstrip("/")
@@ -133,11 +138,16 @@ class Case:
         (self.live / "auth/users.sqlite-wal").write_text("stale")
         self.site.write_text("SITE=live\n")
         (self.conf / "auth.env").write_text("A=live\n")
-        self.key_bytes = os.urandom(32)
+        # openssl reads a key file up to the first newline or NUL, so none of those here.
+        self.key_bytes = os.urandom(32).translate(bytes.maketrans(b"\0\n\r", b"abc"))
         self.key.write_bytes(self.key_bytes)
         make_tree(self.backup / "applications", "old-data", "before")
         (self.backup / "config/nginx-stonepi").write_text("SITE=backup\n")
         (self.backup / "config/stonepi/auth.env").write_text("A=backup\n")
+        # Same size and same second, different contents: the restore must still copy these.
+        for tree in (self.live, self.backup / "applications"):
+            for rel in ("newscast/marker.txt", "auth/users.sqlite", "vault/secrets.enc"):
+                os.utime(tree / rel, (1_700_000_000, 1_700_000_000))
         seal(self.backup / "applications/vault/vault.key", self.key)
         seal(self.backup / "config/stonepi/auth.env", self.key)
         for unit in ("auth", "dashboard", "notify", "newscast", "agentlink"):
@@ -331,6 +341,15 @@ def app_stays_down(c: Case) -> None:
     c.want("names the app", "stonepi-newscast" in c.reason)
 
 
+def no_safety_copy(c: Case) -> None:
+    c.from_backup()
+    c.restore("--undo")
+    c.from_backup("--no-safety-copy")
+    c.want("restores without one", c.rc == 0 and c.marker == "old-data")
+    c.restore("--undo")
+    c.want("an older restore's copy isn't offered as this one's", c.rc == 1 and c.marker == "old-data")
+
+
 def bad_nginx_site(c: Case) -> None:
     (c.backup / "config/nginx-stonepi").write_text("SITE=BAD\n")
     c.flag("nginx-bad")
@@ -354,7 +373,7 @@ def checksums(c: Case) -> None:
 
 SCENARIOS = [good_then_undo, wrong_key, missing_key, damaged_database, damaged_vault, not_a_backup, backup_running,
              fails_partway, putting_back_fails_too, undo_after_double_failure, safety_copy_fails, app_stays_down,
-             bad_nginx_site, checksums]
+             no_safety_copy, bad_nginx_site, checksums]
 
 
 def main() -> int:

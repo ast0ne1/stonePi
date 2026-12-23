@@ -34,7 +34,7 @@ Radio's database (`radio.sqlite`: Home stations, favourites, speakers) is restor
 
 `stonepi-restore` (also behind the Dashboard and Recover buttons):
 
-1. **Checks the backup** while everything still runs: databases open, secrets decrypt, the Vault opens. If not, it stops there and nothing has changed. `--force` restores a backup that fails this check.
+1. **Checks the backup** while everything still runs: databases open, secrets decrypt, the Vault opens. If not, it stops there and nothing has changed. `--force` restores a backup that fails this check, except when a secret can't be decrypted (that still stops the restore and puts everything back).
 2. **Stops the apps and copies the current data and settings** to `/var/backups/stonepi/before-restore` (root only; one copy, replaced by the next restore; without Library ZIMs, speech models and cached station logos, which a restore never touches). It needs room for that copy; `--no-safety-copy` skips it.
 3. **Copies the backup in.** If any step fails, the safety copy is put back and the apps start again.
 4. **Starts what was running or switched on** and checks it came back.
@@ -63,6 +63,8 @@ Each backup encrypts `vault.key` and the sensitive `/etc/stonepi` files listed i
 
 - **Same Pi / local stamp:** restore as usual — the live `backup.key` decrypts the stamp.
 - **New SD after a dead card:** install StonePi, then copy your offline `backup.key` to `/etc/stonepi/backup.key` (`sudo install -m 600 backup.key /etc/stonepi/backup.key`) **before** `stonepi-restore`. A fresh install's new key cannot unwrap an old stick.
+- **Check the key's strength** (keys made by older installs can be short): `sudo head -c 32 /etc/stonepi/backup.key | tr '\000\n' '\n\n' | head -n1 | wc -c` should say 17 or more.
+- **Replace a weak key:** move the old one to `/root/stonepi-backup.key.old` (never leave it in `/etc/stonepi`: anything there except `backup.key` goes into backups), run `sudo sh -c 'umask 077; openssl rand -hex 32 > /etc/stonepi/backup.key'`, save the new key off the Pi and make a new backup. Older backups still need the old key.
 - **Older plaintext backups** (no `*.stonepi-enc` files) still restore without a key.
 
 ## In-Dashboard restore

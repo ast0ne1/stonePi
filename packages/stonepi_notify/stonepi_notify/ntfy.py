@@ -29,6 +29,9 @@ def auth_header(
     ``token``/``username``/``password`` override the saved values (used to check a
     sign-in before it is saved); None means "use what's saved".
     """
+    signin_server = str(cfg.get("signin_server") or "")
+    if signin_server and signin_server != str(cfg.get("server") or DEFAULT_NTFY_SERVER).strip().rstrip("/"):
+        return None  # that password or token is another server's: don't hand it to this one
     if cfg.get("auth") == "password":
         user = str(cfg.get("username") or "") if username is None else str(username)
         secret = vault_ntfy_password() if password is None else str(password)
@@ -62,6 +65,10 @@ def _post(server: str, topic: str, body: str, headers: dict[str, str]) -> dict[s
     try:
         with httpx.Client(timeout=httpx.Timeout(8.0, connect=3.0), follow_redirects=True) as client:
             response = client.post(url, content=body.encode("utf-8"), headers=headers)
+            if response.request.method != "POST":
+                # A 301/302 turns the POST into a GET of a web page: a 200, but nothing was sent.
+                real = str(response.url.copy_with(path="/", query=None)).rstrip("/")
+                return {"ok": False, "status": 301, "message": f"That address redirects to {real}, so nothing was sent. Use {real} as the server address."}
             ok = response.status_code < 400
             message = "Sent." if ok else (response.text or f"HTTP {response.status_code}")[:240]
             return {"ok": ok, "message": message, "status": response.status_code}

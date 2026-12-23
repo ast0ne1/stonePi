@@ -1,5 +1,11 @@
 # PriceScout changelog
 
+## Unreleased
+
+### Fixed
+- A store that publishes several leaflets at once sends one alert ("3 new leaflets from …") instead of one
+  each, counting only their offers and linking to one of them. A long history can't make old leaflets alert again.
+
 ## 0.0.9 — 2026-11-29
 
 ### Fixed

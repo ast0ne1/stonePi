@@ -15,9 +15,9 @@
     {% for item in history %}
     <li class="vault-row">
       <div class="vault-row-text">
-        <strong>{% if item.ok %}✓{% else %}✕{% endif %} {{ 'Phone alert' if item.channel == 'ntfy' else ('TRMNL' if item.channel == 'trmnl' else item.channel) }}</strong>
+        <strong>{% if item.ok %}✓{% elif item.nobody %}–{% else %}✕{% endif %} {{ 'Phone alert' if item.channel == 'ntfy' else ('TRMNL' if item.channel == 'trmnl' else item.channel) }}</strong>
         — {{ item.title }}
-        <p class="muted">{{ item.at[:19]|replace('T', ' ') }}{% if item.message %} · {{ item.message }}{% endif %}</p>
+        <p class="muted">{{ item.when }}{% if item.nobody %} · Not sent: no one has chosen this alert.{% elif item.message %} · {{ item.message }}{% endif %}</p>
       </div>
     </li>
     {% endfor %}

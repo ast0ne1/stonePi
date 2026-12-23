@@ -204,6 +204,58 @@ def test_check_a_network_copy(helper, monkeypatch):
     assert calls[-1]["args"] == ["drill"]
 
 
+def test_check_result_shows_on_the_page(helper, monkeypatch):
+    _, answers = helper
+    job = {"id": "job1", "kind": "backup_drill", "status": "running", "message": "", "started_at": None, "finished_at": None}
+    started = []
+    monkeypatch.setattr(routes, "_last_check", {})
+    monkeypatch.setattr(routes.jobs, "start_job", lambda kind, fn: started.append(kind) or "job1")
+    monkeypatch.setattr(routes.jobs, "get_job", lambda job_id: job if job_id == "job1" else None)
+    name = "stonepi-stonepi-2026-11-29_0331.tar.zst"
+    client = TestClient(app)
+    assert routes._check_view() is None
+    client.post("/settings/backup/drill", data={"network_name": name}, follow_redirects=False)
+    page = client.get("/settings?tab=backup").text
+    assert f"Checking {name}" in page and 'data-state="running"' in page
+    # One at a time.
+    resp = client.post("/settings/backup/drill", data={}, follow_redirects=False)
+    assert "already+running" in resp.headers["location"] and len(started) == 1
+    job["status"] = "ok"
+    check = client.get("/settings/backup/job-status?id=job1").json()["check"]
+    assert check["state"] == "ok" and check["text"].startswith(f"Passed: {name}")
+    job.update(status="error", message="FAIL: Vault secrets don't open\nFAIL: missing applications/")
+    check = client.get("/settings/backup/job-status?id=job1").json()["check"]
+    assert check["state"] == "bad" and check["text"].endswith("Vault secrets don't open; missing applications/")
+    assert "Failed:" in client.get("/settings?tab=backup").text
+
+
+def test_run_now_marks_the_browser_that_started_it(helper):
+    _, answers = helper
+    resp = TestClient(app).post("/settings/backup/run-local", follow_redirects=False)
+    assert "stonepi_backup_started=1" in resp.headers["set-cookie"]
+    answers["backup-now"] = (1, "no")
+    resp = TestClient(app).post("/settings/backup/run-local", follow_redirects=False)
+    assert "err=" in resp.headers["location"] and "set-cookie" not in resp.headers
+
+
+def test_network_settings_fold_away_once_set_up(helper):
+    _, answers = helper
+    client = TestClient(app)
+    folded, unfolded = '<details class="net-settings">', '<details class="net-settings" open>'
+    page = client.get("/settings?tab=backup").text
+    assert folded in page and "The newest 4 copies" in page and "proxmox.home · backups/stonepi" in page
+    # A refused save opens the form again.
+    resp = client.post("/settings/backup/network/save", data={"protocol": "smb", "host": "bad host"}, follow_redirects=False)
+    assert "err=" in resp.headers["location"] and resp.headers["location"].endswith("&net=edit#network")
+    assert unfolded in client.get("/settings?tab=backup&net=edit").text
+    # Nothing saved yet, or the sign-in is missing: open, and no summary.
+    for old, new in (("NETWORK_HOST=proxmox.home", "NETWORK_HOST="), ("SMB_CREDENTIALS=1", "SMB_CREDENTIALS=0")):
+        answers["network-status"] = (0, STATUS_OUT.replace(old, new))
+        routes._backup_tab_cache["data"] = None
+        page = client.get("/settings?tab=backup").text
+        assert unfolded in page and "The newest 4 copies" not in page
+
+
 # --- cards -----------------------------------------------------------------------------
 
 def test_cards_have_the_same_shape_and_show_up_to_date():

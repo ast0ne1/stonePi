@@ -96,3 +96,51 @@ def test_topic_ready_follows_the_server():
     named = {"topic": "stonepi-alice", "server": "https://ntfy.home.example"}
     assert stonepi_notify.topic_ready(named, "https://ntfy.home.example/")
     assert not stonepi_notify.topic_ready({"topic": ""}, "https://ntfy.sh")
+
+
+def test_a_redirect_that_drops_the_message_is_a_failure():
+    """http:// that 301s to https:// turns the POST into a GET: 200 from the web page, nothing sent."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        code = 301
+        posts = 0
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if self.path.startswith("/new/"):
+                Handler.posts += 1
+                self.send_response(200)
+            else:
+                self.send_response(Handler.code)
+                self.send_header("Location", "/new" + self.path)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    httpd = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        server = f"http://127.0.0.1:{httpd.server_port}"
+        result = stonepi_notify.check_ntfy(server)
+        assert not result["ok"] and "redirects to" in result["message"]
+        Handler.code = 308  # keeps the POST: still fine
+        assert stonepi_notify.check_ntfy(server)["ok"] and Handler.posts == 1
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_sign_in_only_goes_to_its_own_server():
+    cfg = {"auth": "password", "username": "me", "server": "https://ntfy.sh", "signin_server": "https://ntfy.home.example"}
+    assert ntfy.auth_header(cfg) is None
+    assert ntfy.auth_header({**cfg, "server": "https://ntfy.home.example/"}).startswith("Basic ")
+    assert ntfy.auth_header({**cfg, "signin_server": ""}).startswith("Basic ")  # saved before this was kept

@@ -10,6 +10,8 @@ INTERVAL="${STONEPI_FAILOVER_INTERVAL:-30}"
 MISS_NEED="${STONEPI_FAILOVER_MISS_NEED:-3}"
 PASS_NEED="${STONEPI_FAILOVER_PASS_NEED:-2}"
 CURL_MAX="${STONEPI_FAILOVER_CURL_MAX:-8}"
+BACKUP_MARK="${STONEPI_BACKUP_MARK:-/run/stonepi-backup.running}"
+BACKUP_MAX="${STONEPI_BACKUP_MAX:-1800}"
 PROBE_URL="${STONEPI_FAILOVER_PROBE_URL:-http://127.0.0.1:8010/healthz}"
 
 # Pure hysteresis: given ready (0/1), current miss/pass counts and whether
@@ -42,6 +44,19 @@ failover_flag_on() {
   [[ -f "$FLAG" ]] && grep -qi '^on' "$FLAG"
 }
 
+# True while stonepi-backup has the apps stopped on purpose: its marker names a live process
+# and is under BACKUP_MAX seconds old (a stuck backup trips failover as usual).
+backup_running() {
+  local started pid now
+  [[ -f "$BACKUP_MARK" ]] || return 1
+  started="$(sed -n 's/^STARTED=//p' "$BACKUP_MARK" 2>/dev/null | head -n1)" || return 1
+  pid="$(sed -n 's/^PID=//p' "$BACKUP_MARK" 2>/dev/null | head -n1)" || return 1
+  [[ "$started" =~ ^[0-9]+$ && "$pid" =~ ^[0-9]+$ ]] || return 1
+  now="$(date +%s)"
+  (( now >= started && now - started < BACKUP_MAX )) || return 1
+  kill -0 "$pid" 2>/dev/null
+}
+
 probe_dashboard() {
   curl -fsS --max-time "$CURL_MAX" "$PROBE_URL" >/dev/null 2>&1
 }
@@ -53,6 +68,11 @@ if [[ "${1:-}" == "--test-hysteresis" ]]; then
   exit 0
 fi
 
+if [[ "${1:-}" == "--backup-running" ]]; then
+  backup_running && echo yes || echo no
+  exit 0
+fi
+
 sleep "$GRACE_SEC"
 
 misses=0
@@ -61,6 +81,12 @@ passes=0
 while true; do
   if probe_dashboard; then
     ready=1
+  elif backup_running; then
+    # The Dashboard is down on purpose: don't count it.
+    misses=0
+    passes=0
+    sleep "$INTERVAL"
+    continue
   else
     ready=0
     # Keep recover warm while unhealthy (even before trip threshold).

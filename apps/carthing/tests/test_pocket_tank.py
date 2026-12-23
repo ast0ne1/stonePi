@@ -90,3 +90,24 @@ def test_panel_js_tends_the_tank_instead_of_waking():
     assert "tankQ.push(line)" in js
     assert "function tankPump()" in js
     assert 'pocket_tank: pocketTankSaver' in js
+
+
+def test_watcher_does_not_restart_a_stopped_helper(monkeypatch):
+    spawned = []
+    monkeypatch.setattr(tank, "ping", lambda: {"ok": False})
+    monkeypatch.setattr(tank, "_spawn", lambda: spawned.append(1))
+    monkeypatch.setattr(tank, "_proc", None)
+
+    class StoppedWhileWaitingForTheLock:
+        rounds = 0
+
+        def is_set(self):
+            return True
+
+        def wait(self, _s):
+            self.rounds += 1
+            return self.rounds > 1
+
+    monkeypatch.setattr(tank, "_stop", StoppedWhileWaitingForTheLock())
+    tank._watch_loop()
+    assert spawned == []

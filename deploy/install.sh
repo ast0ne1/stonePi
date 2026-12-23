@@ -170,7 +170,8 @@ bash "$DEST/deploy/stonepi-migrate-renames.sh" "$DEST"
 # Backup unwrap key stays on the Pi only (never copied into USB/local stamps).
 # Keep an offline copy for SD-card disaster recovery — see deploy/backup/RESTORE.md.
 if [[ ! -f "$CONF/backup.key" ]]; then
-  openssl rand -out "$CONF/backup.key" 32
+  # Hex, not raw bytes: openssl reads a key file only up to the first newline or NUL.
+  openssl rand -hex -out "$CONF/backup.key" 32
   chmod 600 "$CONF/backup.key"
   chown root:root "$CONF/backup.key"
 fi

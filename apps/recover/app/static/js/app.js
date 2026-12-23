@@ -65,6 +65,37 @@
 
   mountSheetsToBody();
 
+  // While a backup has the apps paused: wait for it, then go back to the Dashboard
+  // (waiting page) or reload (Recover home, empty target).
+  var backupWait = document.querySelector("[data-backup-wait]");
+  if (backupWait) {
+    var backupTimer = setInterval(function () {
+      fetch("backup-status", { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("status " + res.status);
+          return res.json();
+        })
+        .then(function (body) {
+          var bar = backupWait.querySelector("[data-backup-bar]");
+          if (bar) {
+            var done = body.running === false;
+            var percent = done ? 100 : body.percent || 0;
+            var step = backupWait.querySelector("[data-backup-step]");
+            var label = done ? "Done" : body.step || "";
+            bar.setAttribute("aria-valuenow", percent);
+            bar.querySelector("[data-backup-fill]").style.width = percent + "%";
+            if (step.textContent !== label) step.textContent = label;
+          }
+          if (body.running !== false) return;
+          clearInterval(backupTimer);
+          var target = backupWait.getAttribute("data-backup-wait") || "./";
+          // Let the bar reach the end before leaving.
+          setTimeout(function () { location.replace(target); }, bar ? 700 : 0);
+        })
+        .catch(function () {});
+    }, 2000);
+  }
+
   // ⋯ menus on service rows: one open at a time, closed by a tap outside or Esc.
   function closeRowMenus(except) {
     document.querySelectorAll("details.row-menu[open]").forEach(function (menu) {

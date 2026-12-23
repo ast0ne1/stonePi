@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import quote, quote_plus
 
 from fastapi import Depends, FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -95,6 +95,21 @@ UNITS = [unit for _group, rows in SERVICE_GROUPS for unit, _name in rows]
 # Units shown on Logs when nothing has failed (the original combined journal).
 DEFAULT_LOG_UNITS = ("stonepi-dashboard", "stonepi-auth", "stonepi-notify", "nginx")
 FAILOVER_FLAG = Path("/var/lib/stonepi/failover")
+# Written by stonepi-backup while it has the apps stopped (same rules in stonepi-failover-monitor).
+BACKUP_MARK = Path("/run/stonepi-backup.running")
+BACKUP_MAX_SECONDS = 30 * 60
+PROC_DIR = Path("/proc")
+BACKUP_PAUSE_FILE = Path("/var/lib/stonepi/last-backup-pause.txt")
+BACKUP_STARTED_COOKIE = "stonepi_backup_started"
+BACKUP_PAUSE_DEFAULT = 120  # seconds, until a backup has been timed
+BACKUP_STEPS = {
+    "stopping": "Pausing the apps",
+    "databases": "Copying databases",
+    "data": "Copying app data",
+    "settings": "Copying settings",
+    "starting": "Starting the apps again",
+}
+BACKUP_BUSY_URL = "./?err=A+backup+is+running.+Try+again+when+it%27s+done."
 RESTORE_PREVIEW = 3  # newest backups shown before "Show all"
 
 APP_DIR = Path(__file__).resolve().parent
@@ -399,9 +414,49 @@ def _unit_rows() -> list[dict]:
 
 def _failover_on() -> bool:
     try:
-        return FAILOVER_FLAG.exists()
+        # The helper writes "on" or "off"; the file stays after failover clears.
+        return FAILOVER_FLAG.read_text(encoding="utf-8", errors="replace").lower().startswith("on")
     except OSError:
         return False
+
+
+def _backup_state() -> dict[str, str] | None:
+    """The backup that has the apps stopped on purpose: live process, started under 30 minutes ago."""
+    try:
+        lines = BACKUP_MARK.read_text(encoding="utf-8", errors="replace").splitlines()
+        info = dict(line.split("=", 1) for line in lines if "=" in line)
+        age = time.time() - int(info["STARTED"])
+        pid = int(info["PID"])
+    except (OSError, KeyError, ValueError):
+        return None
+    if -5 <= age < BACKUP_MAX_SECONDS and (PROC_DIR / str(pid)).exists():
+        return info
+    return None
+
+
+def _backup_running() -> bool:
+    return _backup_state() is not None
+
+
+def _backup_progress() -> dict:
+    """{"running": False}, or also the step and an estimated percent.
+
+    The percent is time so far against the last backup's pause. Past that it slows down and
+    stops short of 100: only the apps being back finishes the bar.
+    """
+    info = _backup_state()
+    if info is None:
+        return {"running": False}
+    elapsed = max(0.0, time.time() - int(info["STARTED"]))
+    try:
+        text = BACKUP_PAUSE_FILE.read_text(encoding="utf-8", errors="replace")
+        expected = max(10, int(text.strip().removeprefix("SECONDS=")))
+    except (OSError, ValueError):
+        expected = BACKUP_PAUSE_DEFAULT
+    ratio = elapsed / expected
+    percent = 90 * ratio if ratio <= 1 else 90 + 8 * (1 - 1 / ratio)
+    step = BACKUP_STEPS.get(info.get("STEP", ""), "Copying your data")
+    return {"running": True, "step": step, "percent": round(percent)}
 
 
 def _default_route() -> dict[str, str]:
@@ -426,12 +481,14 @@ def _network_mode(route: dict[str, str] | None = None) -> str:
     return dev
 
 
-def _summary(rows: list[dict], disk: str, failover: bool, network: str) -> dict:
-    problems = [r for r in rows if r["problem"]]
+def _summary(rows: list[dict], disk: str, failover: bool, network: str, backup: bool = False) -> dict:
+    problems = [r for r in rows if r["problem"] and not r.get("paused")]
     running = sum(1 for r in rows if r["status_kind"] == "ok")
     if problems:
         n = len(problems)
         headline = f"{n} service{'' if n == 1 else 's'} need{'s' if n == 1 else ''} attention"
+    elif backup:
+        headline = "Backup in progress"
     else:
         headline = f"All {running} services running"
     return {
@@ -778,12 +835,42 @@ def logout(request: Request, csrf_token: str = Form("")):
     return resp
 
 
+@app.get("/backup-status")
+def backup_status():
+    """No sign-in: the waiting page polls it, and it only says how far a backup is."""
+    return JSONResponse(_backup_progress(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/backup-progress", response_class=HTMLResponse)
+def backup_progress(request: Request):
+    """Where nginx sends visitors while the Dashboard is down. No sign-in needed to wait.
+
+    Without a backup it always goes on to Recover, never back to the Dashboard: with the
+    Dashboard down (or failover on) that would be a redirect loop.
+    """
+    progress = _backup_progress()
+    if not progress["running"]:
+        return RedirectResponse("./", status_code=302)
+    # Set by the Dashboard's Run now: whoever started the backup goes back to its page.
+    started_here = request.cookies.get(BACKUP_STARTED_COOKIE) == "1"
+    back_to = _portal_home(request) + ("settings?tab=backup" if started_here else "")
+    ctx = {"progress": progress, "back_to": back_to, "started_here": started_here}
+    response = _page(request, "backup.html", ctx)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request, _auth: None = Depends(require_recover_auth)):
     msg = request.query_params.get("msg") or ""
     err = request.query_params.get("err") or ""
     rows = _unit_rows()
     failover = _failover_on()
+    backup = _backup_running()
+    if backup:
+        for r in rows:
+            if r["status_kind"] in {"warn", "busy"}:
+                r.update(status="Paused for backup", status_kind="busy", paused=True)
     installed = [r for r in rows if r["status"] != "Not installed"]
     groups = [{"name": group, "units": [r for r in installed if r["group"] == group]} for group, _units in SERVICE_GROUPS]
     return _page(
@@ -792,7 +879,8 @@ def home(request: Request, _auth: None = Depends(require_recover_auth)):
         {
             "msg": msg,
             "err": err,
-            "summary": _summary(rows, _disk_pct(), failover, _network_mode()),
+            "summary": _summary(rows, _disk_pct(), failover, _network_mode(), backup),
+            "backup_running": backup,
             "problems": [r for r in rows if r["problem"]],
             "groups": [g for g in groups if g["units"]],
             "healthy_count": sum(1 for r in installed if not r["problem"]),
@@ -815,6 +903,8 @@ def action(
         return _csrf_reject()
     op = (op or "").strip().lower()
     unit = (unit or "").strip()
+    if op != "failover-off" and _backup_running():
+        return RedirectResponse(BACKUP_BUSY_URL, status_code=303)
     if op == "reboot":
         _run(["systemctl", "reboot"], timeout=5)
         return RedirectResponse("./?msg=Reboot+requested", status_code=303)
@@ -865,6 +955,8 @@ def restore(
 ):
     if not _csrf_valid(request, csrf_token):
         return _csrf_reject()
+    if _backup_running():
+        return RedirectResponse(BACKUP_BUSY_URL, status_code=303)
     target = _resolve_backup_path(path)
     if target is None:
         return RedirectResponse("./?err=Invalid+backup+path", status_code=303)

@@ -202,8 +202,9 @@ def _is_duplicate(event: dict[str, Any]) -> bool:
 
 
 def _severity_priority(severity: str) -> int:
+    # ntfy plays no sound below 3. People tick each alert, so only quiet hours make one silent.
     return {
-        "info": 2,
+        "info": 3,
         "success": 3,
         "warning": 4,
         "error": 4,

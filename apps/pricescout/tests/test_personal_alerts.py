@@ -27,7 +27,7 @@ def sent(monkeypatch):
 
 def test_publication_released_is_household(sent):
     assert notify_service.emit_publication_released(
-        store_name="Netto", source_id="netto", catalog_id="cat-2", url="https://example/x", offer_count=3
+        store_name="Netto", source_id="netto", catalog_ids=["cat-2"], url="https://example/x", offer_count=3
     ) is True
     event = sent[0]
     assert event["id"] == "pricescout.publication_released"

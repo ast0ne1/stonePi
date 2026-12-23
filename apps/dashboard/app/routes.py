@@ -1702,6 +1702,8 @@ def settings_page(request: Request, tab: str | None = None, panel: str | None = 
         extra.update(_backup_tab_extras())
         extra["backup_cards"] = _backup_cards(extra)
         extra["network_test"] = _network_test_result()
+        extra["backup_check"] = _check_view()
+        extra["net_edit"] = request.query_params.get("net") == "edit"
         if request.query_params.get("net_copies") == "1":
             copies = services.list_network_backups()
             for copy in copies.get("copies") or []:
@@ -1919,7 +1921,7 @@ def settings_backup_job_status(request: Request, id: str | None = None, kind: st
             job = jobs.latest_job("backup_drill")
     if job is None:
         return JSONResponse({"ok": False, "error": "No job found"}, status_code=404)
-    return JSONResponse({"ok": True, **job})
+    return JSONResponse({"ok": True, **job, "check": _check_view(job["id"])})
 
 
 @router.post("/settings/backup/drill")
@@ -1937,21 +1939,29 @@ def settings_backup_drill(request: Request, form: FormData = Depends(_form_body)
         if not re.fullmatch(services.NETWORK_COPY_RE, network_name):
             return RedirectResponse("/settings?tab=backup&err=Invalid+network+copy", status_code=303)
 
+    running = _check_view()
+    if running and running["state"] == "running":
+        return RedirectResponse("/settings?tab=backup&err=A+check+is+already+running", status_code=303)
+
     def _run_drill() -> str:
-        ok, out = services.run_restore_drill(network_name=network_name)
+        try:
+            ok, out = services.run_restore_drill(network_name=network_name)
+        finally:
+            _backup_changed()
         if not ok:
             raise RuntimeError((out or "Drill failed")[:500])
         return (out or "Restore drill passed")[:500]
 
     job_id = jobs.start_job("backup_drill", _run_drill)
+    _last_check.update(id=job_id, what=network_name or "the newest backup")
     return _job_started_response(
         request,
         job_id=job_id,
         redirect_url="/settings?tab=backup",
         message=(
-            "Downloading and checking that copy — refresh Backup in a few minutes."
+            "Downloading and checking that copy. The result shows below."
             if network_name
-            else "Restore drill started — refresh Backup in a minute."
+            else "Restore drill started. The result shows below."
         ),
     )
 
@@ -2035,14 +2045,41 @@ def settings_backup_run_local(request: Request, form: FormData = Depends(_form_b
         return RedirectResponse("/settings?tab=backup&err=Form+expired", status_code=303)
     ok, out = services.run_local_backup_now()
     if ok:
-        return RedirectResponse(
-            "/settings?tab=backup&msg=Local+backup+started.+Refresh+in+a+minute.",
+        response = RedirectResponse(
+            "/settings?tab=backup&msg=Local+backup+started.+The+apps+pause+for+a+minute+or+two.",
             status_code=303,
         )
+        # Recover's "Backup in progress" page sends this browser back here, others to Home.
+        # app.js sets the same cookie first: the backup may stop this app before it answers.
+        response.set_cookie("stonepi_backup_started", "1", max_age=900, samesite="lax", path="/")
+        return response
     return RedirectResponse(
         f"/settings?tab=backup&err={quote((out or 'Could not start backup')[:300], safe='')}",
         status_code=303,
     )
+
+
+# The check (drill) this Dashboard process started last: {"id", "what"}. After a Dashboard
+# restart the page falls back to the stored "Last check" line.
+_last_check: dict = {}
+
+
+def _check_view(job_id: str | None = None) -> dict | None:
+    """State and plain text of the last check, for the page and its poll."""
+    if not _last_check or (job_id and job_id != _last_check["id"]):
+        return None
+    job = jobs.get_job(_last_check["id"])
+    if job is None:
+        return None
+    what = _last_check["what"]
+    if job["status"] == "ok":
+        state, text = "ok", f"Passed: {what} can be restored. Its databases open and its secrets unlock."
+    elif job["status"] == "error":
+        reasons = [line.removeprefix("FAIL: ").strip() for line in str(job["message"]).splitlines() if line.strip()]
+        state, text = "bad", f"Failed: {what}. " + "; ".join(reasons)
+    else:
+        state, text = "running", f"Checking {what}… This can take a few minutes. You can leave this page."
+    return {"id": job["id"], "state": state, "text": text}
 
 
 def _backup_changed() -> None:
@@ -2056,9 +2093,10 @@ def _network_test_result() -> dict | None:
     return None
 
 
-def _backup_back(msg: str = "", err: str = "", anchor: str = "network") -> RedirectResponse:
+def _backup_back(msg: str = "", err: str = "", anchor: str = "network", edit: bool = False) -> RedirectResponse:
+    """Back to Settings → Backup; edit keeps the folded Network settings open."""
     query = f"err={quote(err[:300], safe='')}" if err else f"msg={quote(msg[:300], safe='')}"
-    return RedirectResponse(f"/settings?tab=backup&{query}#{anchor}", status_code=303)
+    return RedirectResponse(f"/settings?tab=backup&{query}{'&net=edit' if edit else ''}#{anchor}", status_code=303)
 
 
 @router.post("/settings/backup/network/save")
@@ -2071,23 +2109,23 @@ def settings_backup_network_save(request: Request, form: FormData = Depends(_for
         return _backup_back(err="Form expired")
     args, error = services.validate_network_settings(dict(form))
     if error:
-        return _backup_back(err=error)
+        return _backup_back(err=error, edit=True)
     protocol = str(form.get("protocol") or "smb").strip().lower()
     smb_user = str(form.get("smb_user") or "").strip()
     smb_password = str(form.get("smb_password") or "")
     smb_domain = str(form.get("smb_domain") or "").strip()
     current = services.network_backup_status()
     if protocol == "smb" and smb_password and not smb_user:
-        return _backup_back(err="Enter the SMB username with the password.")
+        return _backup_back(err="Enter the SMB username with the password.", edit=True)
     if protocol == "smb" and smb_user and not smb_password and not current.get("smb_credentials"):
-        return _backup_back(err="Enter the SMB password too.")
+        return _backup_back(err="Enter the SMB password too.", edit=True)
     ok, out = services.save_network_settings(args)
     if not ok:
-        return _backup_back(err=out or "Couldn't save the Network settings")
+        return _backup_back(err=out or "Couldn't save the Network settings", edit=True)
     if protocol == "smb" and smb_user and smb_password:
         ok, out = services.set_smb_credentials(smb_user, smb_password, smb_domain)
         if not ok:
-            return _backup_back(err=out or "Couldn't save the SMB sign-in")
+            return _backup_back(err=out or "Couldn't save the SMB sign-in", edit=True)
     _network_test_cache["data"] = None
     _backup_changed()
     return _backup_back(msg="Network settings saved. Run Test connection next.")

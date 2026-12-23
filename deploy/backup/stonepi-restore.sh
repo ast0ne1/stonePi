@@ -124,16 +124,18 @@ set_safety_state() {
   mv -f "$SAFETY/state.tmp" "$SAFETY/state"
 }
 
+# --ignore-times on every copy into the live folders: rsync otherwise skips a file whose size and
+# modified second match, even when its contents differ.
 put_back_safety_copy() {
   [[ -d "$SAFETY/data" && -d "$SAFETY/etc" ]] || return 1
-  rsync -a --delete "${RSYNC_KEEP[@]}" "$SAFETY/data/" "$DATA/" || return 1
-  rsync -a --delete --exclude 'backup.key' "$SAFETY/etc/" "$CONF/" || return 1
+  rsync -a --ignore-times --delete "${RSYNC_KEEP[@]}" "$SAFETY/data/" "$DATA/" || return 1
+  rsync -a --ignore-times --delete --exclude 'backup.key' "$SAFETY/etc/" "$CONF/" || return 1
   if [[ -f "$SAFETY/nginx-stonepi" ]]; then
     cp -p "$SAFETY/nginx-stonepi" "$NGINX_SITE" || return 1
   fi
 }
 
-STAGE=before   # before (nothing touched) | stopped | changing | done
+STAGE=before   # before (nothing touched) | stopped | changing | undoing | done
 SAFETY_READY=0
 on_exit() {
   local rc=$? reason
@@ -141,6 +143,11 @@ on_exit() {
   set +e
   if [[ "$STAGE" == "before" || "$STAGE" == "done" ]]; then exit "$rc"; fi
   (( rc == 0 )) && rc=1
+  if [[ "$STAGE" == "undoing" ]]; then
+    start_apps
+    echo "Putting the old data back was interrupted; the copy is still in $SAFETY. Run --undo again" | tee "$REASON_FILE" >&2
+    exit "$rc"
+  fi
   reason="$(head -n1 "$REASON_FILE" 2>/dev/null)"
   reason="${reason:-Restore stopped partway}"
   if [[ "$STAGE" == "changing" ]]; then
@@ -203,9 +210,10 @@ if [[ "$UNDO" == "1" ]]; then
   esac
   echo "Putting back the data from $(safety_get TAKEN). Changes made since then are lost."
   SRC="$(safety_get SOURCE)"
-  STAGE=done
+  STAGE=undoing
   systemctl stop "${UNITS[@]}" stonepi-kiwix 2>/dev/null || true
   if ! put_back_safety_copy; then
+    STAGE=done
     start_apps
     die "Couldn't put everything back; the copy is still in $SAFETY. Fix the cause and run --undo again"
   fi
@@ -312,10 +320,10 @@ while IFS= read -r -d '' db; do
     fi
   done
 done < <(cd "$SRC/applications" && find . -type f \( -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.db' \) -print0)
-rsync -a "$SRC/applications/" "$DATA/" || die "Couldn't copy the application data"
+rsync -a --ignore-times "$SRC/applications/" "$DATA/" || die "Couldn't copy the application data"
 if [[ -d "$SRC/config/stonepi" ]]; then
   # Never delete a live backup.key (stamps omit it on purpose).
-  rsync -a --exclude 'backup.key' "$SRC/config/stonepi/" "$CONF/" || die "Couldn't copy the settings"
+  rsync -a --ignore-times --exclude 'backup.key' "$SRC/config/stonepi/" "$CONF/" || die "Couldn't copy the settings"
 fi
 if [[ -f "$SRC/config/nginx-stonepi" ]]; then
   site_before="$(cat "$NGINX_SITE" 2>/dev/null || true)"
@@ -421,7 +429,8 @@ restore_library() {
 }
 restore_library || echo "WARN: the Library reader or its content wasn't fully restored; open Library, Settings." >&2
 
-set_safety_state restored
+# With --no-safety-copy an older restore's copy may still be there: don't pass it off as this one's.
+if (( SAFETY_READY == 1 )); then set_safety_state restored; fi
 if nginx -t 2>/dev/null; then systemctl reload nginx || true; fi
 finish "Restored"
 echo "Restore complete. Reboot if hostname or boot files were changed."

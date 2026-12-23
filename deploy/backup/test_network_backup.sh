@@ -223,7 +223,7 @@ if command -v openssl >/dev/null 2>&1; then
   if command -v cygpath >/dev/null 2>&1; then
     STONEPI_BACKUP_KEY="$(cygpath -m "$STONEPI_BACKUP_KEY")"
   fi
-  openssl rand -out "$STONEPI_BACKUP_KEY" 32
+  openssl rand -hex -out "$STONEPI_BACKUP_KEY" 32
   write_conf 1 4
   sed -i 's/^NETWORK_ENCRYPT=0/NETWORK_ENCRYPT=1/' "$STONEPI_BACKUP_CONF"
   make_local "2026-12-20T03:30:00+00:00"
