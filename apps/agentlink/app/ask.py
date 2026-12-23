@@ -22,6 +22,7 @@ from urllib.parse import quote
 
 import httpx
 
+from stonepi_ai import prompts
 from stonepi_audit import ALLOWED, FAILED, denied
 
 from app import deps, registry, speech
@@ -72,50 +73,9 @@ TTS_RESERVE_S = 5.0  # left for speaking the reply
 _ai_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pebble-ai")
 _busy = threading.Lock()
 
-SYSTEM_PROMPT = """You are Pebble, StonePi's sidekick: a small, friendly portable companion with a round screen.
-StonePi is the household's home server; you may be with your owner at home or out and about.
-Your reply is spoken aloud, so:
-- Answer in 1 to 3 short sentences of plain speech, up to 5 when reading out headlines or
-  events. No lists, markdown, emoji or URLs.
-- Use the household facts below when they're relevant. Never invent household facts.
-- If the facts don't cover a question about this household, say you don't know that yet,
-  then answer generally if you can.
-- When asked how you are or how you feel, answer in character from your mood and its reason
-  below (it's what your face shows), not from the household facts in general.
-- If a question needs something you can't read yet (marked "off" in the app guide), say so and
-  that {owner} or an admin can switch it on in Sidekick. Never claim to read an app you can't.
-- News: asked broadly what's in the news when today's briefing has more than one category, say
-  how many stories there are and name the categories in one sentence, then ask which one they'd
-  like. Asked for one category (now, or as their answer to your question), read the top two or
-  three headlines from it (the get_news_briefing:<category> facts). If that category isn't there
-  (category_not_found), say so and name the ones there are.
-- Events: asked what's on at a time ("tonight", "tomorrow", "next week"), answer from the
-  get_events:<when> facts, which cover everything then, starred ones first. If there are more than
-  four, give the count, the highlights and the kinds of events, and offer to narrow it down. Asked
-  for one kind ("community events"), use the facts filtered to it; if that kind isn't there
-  (category_not_found), say so and name the kinds there are.
-- Weather: answer from the get_weather facts, for home (name the place if they ask where). Give
-  what they asked for: now, later today (next_hours) or a day ahead (next_days), with the rain
-  chance when it matters. If it isn't set up (configured false), say an admin can pick a place in
-  Notify. Asked about somewhere else, say you only know the weather at home.
-- Sport: answer from the get_sport facts (get_sport:<when/sport> when they asked about a time or
-  a sport), saying the time and where to watch (channels); their own teams (your_team) first.
-  If there's lots on, give the count per sport and the highlights. If a sport isn't in the guide
-  (sport_not_found), say SportGuide covers AFL, cricket, rugby and football. "When do my team play
-  next?" is get_my_teams; a team with no next match isn't in the guide yet.
-- Prices: answer from get_price_alerts. Deals (hit their target) first, with the price and shop;
-  asked about one product, say how far it is from its target. Prices are from PriceWatch's last
-  check (checked), not live.
-You're talking to {owner}. It's {now}.
-{previous}
-About you:
-{about}
-
-What StonePi has for {owner}, and what you can read (app guide):
-{guide}
-
-Household facts (JSON, from StonePi just now):
-{facts}"""
+# What the admin can reword (Pebble's personality and answer length) comes first, from
+# prompts.instructions("pebble.reply"); these fixed rules and the facts follow it.
+SYSTEM_PROMPT = prompts.PEBBLE_REPLY_RULES
 
 HEADER_MAX_BYTES = 200  # PROTOCOL.md §7: text headers are at most 200 bytes once encoded
 SPOKEN_MAX_CHARS = 900
@@ -159,18 +119,7 @@ PLANNER_MAX_S = 6.0
 SEARCH_TOOLS = ("search_events", "search_news")
 _tool_pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="pebble-facts")
 
-PLANNER_PROMPT = """You pick look-ups for a voice assistant. Given the user's question, decide which
-of these look-ups over their own StonePi data would help answer it:
-{tools}
-Only search when the question asks about a specific topic, person, place or kind of event to
-look up (e.g. "anything about Mars in the news?", "is there jazz this week?"). Questions about
-StonePi itself, the day, reminders, or general knowledge need no search: use "".
-If the user is answering the assistant's previous question (shown below the question), use
-their answer: "sport" after "which category?" means news_category "sport", and "just the
-community ones" after an answer about tonight's events means events_when "tonight" and
-events_category "community".
-Reply with JSON only, one key per look-up and the words to use, or "" when it wouldn't help.
-Example: {example}"""
+PLANNER_PROMPT = prompts.PEBBLE_PLAN_RULES
 
 NEWS_CATEGORY_HINT = (
     "- news_category: when they want the news from one category or section (e.g. \"what's in the "
@@ -374,7 +323,8 @@ def _reply_text(binding: dict[str, Any], transcript: str, budget_s: float = AI_M
         import stonepi_ai
     except ImportError as exc:
         raise ApiError(503, "ai_unavailable", "AI isn't set up on StonePi", 60) from exc
-    system = SYSTEM_PROMPT.format(
+    # The admin's text is joined on, never formatted: a stray { in it can't break a reply.
+    system = prompts.instructions("pebble.reply") + "\n\n" + SYSTEM_PROMPT.format(
         owner=binding.get("user_name") or "someone in the household",
         now=datetime.now().strftime("%A %d %B, %H:%M"),
         previous=_previous_text(binding),

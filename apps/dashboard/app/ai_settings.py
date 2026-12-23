@@ -1,4 +1,5 @@
-"""Settings → AI: the platform's AI providers, model tiers and per-function overrides (backlog F13).
+"""Settings → AI: the platform's AI providers, model tiers, per-function overrides (backlog F13)
+and each job's prompt (F34).
 
 Writes stonepi_ai's config file; keys stay in the Vault (the AI group on Settings → Vault).
 """
@@ -8,7 +9,41 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from stonepi_ai import catalog, config, health
+from stonepi_ai import catalog, config, health, prompts
+
+
+VIEWS = ("jobs", "order", "providers")
+# Studio's build guidelines are edited in Studio, one page per build kind.
+STUDIO_PROMPTS = {"studio.spa": "kind_spa", "studio.guide": "kind_guide", "studio.game": "kind_game"}
+
+
+def clean_view(value: Any) -> str:
+    value = str(value or "")
+    return value if value in VIEWS else VIEWS[0]
+
+
+def _prompt(function_id: str) -> dict[str, Any] | None:
+    known = prompts.get(function_id)
+    if known is None:
+        return None
+    return {
+        **prompts.status(function_id),
+        "default": known.default,
+        "rules": known.rules,
+        "note": known.note,
+        "sample": known.sample,
+        "sample_label": known.sample_label,
+    }
+
+
+def _studio_prompt_url(function_id: str) -> str:
+    kind = STUDIO_PROMPTS.get(function_id)
+    if not kind:
+        return ""
+    from app.services import APP_CATALOG, app_public_url
+
+    studio = next((a for a in APP_CATALOG if a["id"] == "studio"), None)
+    return f"{app_public_url(studio)}settings?tab=prompts&prompt={kind}" if studio else ""
 
 
 def view() -> dict[str, Any]:
@@ -62,6 +97,10 @@ def view() -> dict[str, Any]:
                 "status": health.status_line(entry, state),
             }
         )
+    for row in providers:
+        own = [m for m in models if m["provider"] == row["id"]]
+        row["model_count"] = len(own)
+        row["failing"] = sum(1 for m in own if m["status"]["state"] in ("cooling", "error"))
     tiers = [
         {"id": tier, "label": catalog.TIER_LABELS[tier], "blurb": catalog.TIER_BLURBS[tier], "models": cfg["tiers"][tier]}
         for tier in catalog.TIERS
@@ -78,6 +117,8 @@ def view() -> dict[str, Any]:
                 "tier": config.function_tier(fn.id, cfg),
                 "custom": "models" in row,
                 "models": row.get("models", []),
+                "prompt": _prompt(fn.id),
+                "studio_url": _studio_prompt_url(fn.id),
                 "first": next((e["label"] for e in config.route(fn.id, cfg) if health.available(e["id"], state)), ""),
             }
         )
@@ -93,6 +134,7 @@ def view() -> dict[str, Any]:
             {"id": p.id, "provider": p.provider, "model": p.model, "label": p.label} for p in catalog.PRESETS
         ],
         "quota": quota,
+        "prompt_defaults": {p.function: p.default for p in prompts.PROMPTS if p.default},
         "any_ready": any(p["ready"] for p in providers),
         "gemini_free_tier": cfg["providers"]["gemini"]["free_tier"],
         # Inline in a <script> block: "<" escaped so a label can't close the tag.
@@ -130,13 +172,16 @@ def _quota_status() -> dict[str, Any] | None:
 
 
 def apply_state(raw: str) -> dict[str, Any]:
-    """Save the page's edited models / tiers / overrides (JSON from the page's script)."""
+    """Save the page's edited models / tiers / overrides / prompts (JSON from the page's script)."""
     try:
         data = json.loads(raw or "{}")
     except ValueError as exc:
         raise ValueError("The AI settings could not be read. Reload the page and try again.") from exc
     if not isinstance(data, dict):
         raise ValueError("The AI settings could not be read.")
+    # Only the prompts edited on the page are sent. Checked first, so a bad one saves nothing.
+    edited = data.get("prompts") if isinstance(data.get("prompts"), dict) else {}
+    edited = {str(fid): prompts.clean(str(fid), str(text or "")) for fid, text in edited.items()}
     cfg = config.load()
     models = []
     for item in data.get("models") or []:
@@ -166,7 +211,32 @@ def apply_state(raw: str) -> dict[str, Any]:
         if clean:
             functions[fid] = clean
     cfg["functions"] = functions
-    return config.save(cfg)
+    saved = config.save(cfg)
+    prompts.save(edited)
+    return saved
+
+
+def try_prompt(function_id: str, text: str, sample: str) -> dict[str, Any]:
+    """Run a draft prompt on a sample with the job's own models; nothing is saved."""
+    import httpx
+
+    from stonepi_ai import complete
+
+    known = prompts.get(function_id)
+    draft = prompts.clean(function_id, text)
+    sample = (sample or "").strip()
+    if not sample:
+        raise ValueError("Add some sample text first.")
+    result = complete(
+        function_id,
+        system=prompts.sample_system(function_id, draft),
+        prompt=sample[:8000],
+        max_tokens=known.max_tokens,
+        temperature=known.temperature,
+        alert=False,
+        timeout=httpx.Timeout(45.0, connect=5.0),
+    )
+    return {"text": result.text.strip(), "model": result.label}
 
 
 def set_gemini_free(value: str) -> None:

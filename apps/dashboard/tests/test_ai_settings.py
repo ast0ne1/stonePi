@@ -38,13 +38,13 @@ def test_page_without_providers_says_so(monkeypatch, ai_dir):
 def test_gemini_key_asks_free_or_paid(monkeypatch, ai_dir):
     _keys(monkeypatch, gemini="AIza")
     client = _client(monkeypatch, FakeVault(), [])
-    assert "Free tier, no billing on this key?" in client.get("/settings?tab=ai").text
+    assert "Is your Gemini key on the free tier" in client.get("/settings?tab=ai").text
     resp = client.post("/settings/ai", data={"action": "gemini_free:yes"}, follow_redirects=False)
     assert resp.status_code == 303 and "msg=" in resp.headers["location"]
     cfg = config.load()
     assert cfg["providers"]["gemini"]["free_tier"] is True
     assert config.is_free(config.entry_by_id(cfg)["gemini/gemini-3.5-flash-lite"], cfg)
-    assert "Free tier, no billing on this key?" not in client.get("/settings?tab=ai").text
+    assert "Is your Gemini key on the free tier" not in client.get("/settings?tab=ai").text
 
 
 def test_save_state_reorders_tiers_and_overrides_a_job(monkeypatch, ai_dir):
@@ -193,3 +193,84 @@ def test_model_label_cannot_close_the_script_block(monkeypatch, ai_dir):
     config.save(cfg)
     html = _client(monkeypatch, FakeVault(), []).get("/settings?tab=ai").text
     assert "</script><img" not in html
+
+
+# -- prompts (F34) ------------------------------------------------------------------------------
+
+
+def _save_prompts(client, edits, **form):
+    state = {k: v for k, v in config.default_config().items() if k in {"models", "tiers"}}
+    data = {"action": "save", "state_json": json.dumps({**state, "functions": {}, "prompts": edits}), **form}
+    return client.post("/settings/ai", data=data, follow_redirects=False)
+
+
+def test_prompts_are_shown_with_their_fixed_rules(monkeypatch, ai_dir):
+    _keys(monkeypatch)
+    html = _client(monkeypatch, FakeVault(), []).get("/settings?tab=ai").text
+    assert 'data-ai-prompt="newscast.summary"' in html and "Never mention the article or the source text." in html
+    assert "Reply with only an integer from 1 to 5." in html
+    # Pebble's planner is shown but can't be edited; Studio's prompts are edited in Studio.
+    assert 'data-ai-prompt="pebble.plan"' in html and 'id="ai-prompt-pebble.plan"' not in html
+    assert "settings?tab=prompts&amp;prompt=kind_game" in html
+
+
+def test_save_and_restore_a_prompt(monkeypatch, ai_dir):
+    from stonepi_ai import prompts
+
+    _keys(monkeypatch)
+    client = _client(monkeypatch, FakeVault(), [])
+    resp = _save_prompts(client, {"newscast.summary": "One line. </textarea><b>x"})
+    assert "msg=" in resp.headers["location"]
+    assert prompts.instructions("newscast.summary") == "One line. </textarea><b>x"
+    assert "</textarea><b>x" not in client.get("/settings?tab=ai").text
+    _save_prompts(client, {})  # saving something else keeps the edit
+    assert prompts.status("newscast.summary")["edited"]
+    _save_prompts(client, {"newscast.summary": prompts.NEWSCAST_SUMMARY})
+    assert not prompts.status("newscast.summary")["edited"]
+
+
+def test_refused_prompt_saves_nothing_else(monkeypatch, ai_dir):
+    _keys(monkeypatch)
+    client = _client(monkeypatch, FakeVault(), [])
+    for edits in ({"newscast.summary": " "}, {"pebble.plan": "x"}, {"newscast.summary": "x" * 6001}):
+        assert "err=" in _save_prompts(client, edits).headers["location"]
+    assert not config.exists()
+
+
+def test_saving_returns_to_the_same_tab(monkeypatch, ai_dir):
+    _keys(monkeypatch)
+    client = _client(monkeypatch, FakeVault(), [])
+    assert "view=order" in _save_prompts(client, {}, view="order").headers["location"]
+    assert "view=jobs&" in _save_prompts(client, {}, view="//evil").headers["location"]
+    html = client.get("/settings?tab=ai&view=order").text
+    assert 'data-ai-view="jobs" hidden' in html and 'data-ai-view="order">' in html
+
+
+def test_try_prompt_uses_the_draft_and_saves_nothing(monkeypatch, ai_dir):
+    import httpx
+    import stonepi_ai.client as ai_client
+    from stonepi_ai import prompts
+
+    _keys(monkeypatch, openai="sk")
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": " 5 "}, "finish_reason": "stop"}]})
+
+    monkeypatch.setattr(ai_client, "_transport", httpx.MockTransport(handler))
+    client = _client(monkeypatch, FakeVault(), [])
+    form = {"function": "newscast.importance", "text": "Bridges are 5.", "sample": "A bridge"}
+    body = client.post("/api/settings/ai/try-prompt", data=form).json()
+    assert body["ok"] and body["text"] == "5" and body["model"]
+    assert sent[0]["messages"][0]["content"] == "Bridges are 5.\n\n" + prompts.NEWSCAST_IMPORTANCE_RULES
+    assert not prompts.prompts_path().exists()
+    for bad in ({**form, "sample": ""}, {**form, "text": ""}, {**form, "function": "pebble.plan"}):
+        assert client.post("/api/settings/ai/try-prompt", data=bad).status_code == 400
+
+
+def test_try_prompt_without_a_model_says_so(monkeypatch, ai_dir):
+    _keys(monkeypatch)
+    resp = _client(monkeypatch, FakeVault(), []).post(
+        "/api/settings/ai/try-prompt", data={"function": "newscast.summary", "text": "x", "sample": "y"})
+    assert resp.status_code == 400 and "No AI model" in resp.json()["error"]

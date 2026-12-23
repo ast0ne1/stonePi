@@ -1,5 +1,10 @@
 # Changelog — AgentLink
 
+## Unreleased
+
+### Added
+- **Pebble's personality can be edited** in Dashboard → Settings → AI → Jobs → Spoken replies (backlog F34): who it is and how long it talks. How it reads your apps and handles facts stays fixed.
+
 ## 0.8.0 — 2026-12-23
 
 No changes of its own; the version follows the platform.

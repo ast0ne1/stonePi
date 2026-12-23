@@ -1,5 +1,16 @@
 # Changelog — Dashboard
 
+## Unreleased
+
+### Added
+- **Settings → AI: edit the prompts apps use** (backlog F34). Open a job to change its wording, try it on sample text before saving, or restore the default. The part each app relies on (the reply format) is shown but fixed. When an update improves a default you've edited, yours is kept and the page says so. Studio's jobs link to Studio's own prompts.
+
+### Changed
+- **Settings → AI is tidier** (backlog U53), with nothing removed: **Jobs**, **Model order** and **Providers** tabs, one line per job and provider that opens for its settings, each provider's models listed with it, and the monthly count in one line at the top. One Save bar appears when something has changed, saving returns to the tab you were on, and leaving with unsaved changes asks first.
+
+### Fixed
+- Settings → AI: pressing Enter in a field could press another section's button, such as the Gemini free-tier answer.
+
 ## 0.8.0 — 2026-12-23
 
 ### Added

@@ -2039,7 +2039,7 @@ if (settingsShell) {
   schedule(delay === SLOW ? SLOW : FAST);
 })();
 
-// Settings → AI (backlog F13): models, tier order and per-job lists, saved as one JSON field.
+// Settings → AI (backlog F13, F34): models, tier order, per-job lists and prompts, saved as one JSON field.
 (function aiSettingsPage() {
   const page = document.querySelector("[data-ai-page]");
   if (!page) return;
@@ -2053,7 +2053,10 @@ if (settingsShell) {
   }
   const info = Object.fromEntries((data.models || []).map((m) => [m.id, m]));
   const presets = data.presets || [];
-  const dirty = page.querySelectorAll("[data-ai-dirty]");
+  const saveBar = page.querySelector("[data-ai-savebar]");
+  const defaults = data.prompt_defaults || {};
+  state.prompts = {}; // only the prompts edited here
+  let unsaved = false;
   const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="1.4"/><circle cx="15" cy="7" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="17" r="1.4"/><circle cx="15" cy="17" r="1.4"/></svg>';
   const UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg>';
   const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg>';
@@ -2078,9 +2081,9 @@ if (settingsShell) {
     return isFree(m) ? '<span class="chip ai-chip is-free">Free</span>' : '<span class="chip ai-chip is-paid">Paid</span>';
   }
   function markDirty() {
-    dirty.forEach((note) => {
-      note.hidden = false;
-    });
+    unsaved = true;
+    saveBar.hidden = false;
+    renderUses();
   }
   function splitKey(key) {
     const at = key.indexOf(":");
@@ -2095,6 +2098,19 @@ if (settingsShell) {
     const [kind, id] = splitKey(key);
     if (kind === "tier") state.tiers[id] = ids;
     else state.functions[id] = { ...(state.functions[id] || {}), models: ids };
+  }
+
+  // The first model a job would try, once something here has changed (the server knows more:
+  // it also skips models that are resting).
+  function renderUses() {
+    page.querySelectorAll("[data-ai-function]").forEach((row) => {
+      const own = state.functions[row.dataset.aiFunction] || {};
+      const ids = own.models || state.tiers[own.tier || row.dataset.aiSuggested] || [];
+      const first = ids.map(model).find((m) => m && (info[m.id] || {}).ready);
+      row.querySelector("[data-ai-uses]").textContent = first
+        ? "Will use " + first.label
+        : own.models || !ids.length ? "Check its models" : "No model available";
+    });
   }
 
   function renderRank(box) {
@@ -2141,11 +2157,8 @@ if (settingsShell) {
   }
 
   function renderModels() {
-    const list = page.querySelector("[data-ai-models]");
-    if (!list) return;
     const keyFree = data.gemini_free_tier === true ? "Free" : data.gemini_free_tier === false ? "Paid" : "not set";
-    list.innerHTML = state.models
-      .map((m) => {
+    const row = (m) => {
         const meta = info[m.id] || {};
         const status = meta.status || { state: "unused", text: m.label + ": not saved yet" };
         const failing = status.state === "cooling" || status.state === "error";
@@ -2168,8 +2181,10 @@ if (settingsShell) {
           (failing ? '<button type="submit" class="btn btn-ghost" name="action" value="clear:' + esc(m.id) + '">Try again</button>' : "") +
           '<button type="button" class="icon-btn" data-remove aria-label="Remove ' + esc(m.label) + '">' + CLOSE + "</button>" +
           "</div></div></li>";
-      })
-      .join("");
+      };
+    page.querySelectorAll("[data-ai-models]").forEach((list) => {
+      list.innerHTML = state.models.filter((m) => m.provider === list.dataset.aiModels).map(row).join("");
+    });
   }
 
   function renderAll() {
@@ -2338,11 +2353,12 @@ if (settingsShell) {
     const known = presets.find((p) => p.id === id);
     const label = (labelInput.value || "").trim() || (known ? known.label : name);
     state.models.push({ id, provider: providerSel.value, model: name, label, free: null });
-    const providerRow = page.querySelector('[data-ai-provider="' + providerSel.value + '"] .vault-status.is-set');
-    info[id] = { ready: Boolean(providerRow), cost: "", blurb: "" };
+    const provider = page.querySelector('[data-ai-provider="' + providerSel.value + '"]');
+    info[id] = { ready: Boolean(provider.querySelector(".vault-status.is-set")), cost: "", blurb: "" };
+    provider.open = true;
     modelInput.value = "";
     labelInput.value = "";
-    note.textContent = label + " added. Put it in a tier above, then save.";
+    note.textContent = label + " added. Put it in a tier under Model order, then save.";
     renderAll();
     markDirty();
   });
@@ -2404,7 +2420,111 @@ if (settingsShell) {
     }
   });
 
-  page.addEventListener("submit", () => {
+  // Tabs: one form, so unsaved changes survive switching.
+  const tabs = [...page.querySelectorAll("[data-ai-tab]")];
+  function showTab(id, focus) {
+    tabs.forEach((tab) => {
+      const on = tab.dataset.aiTab === id;
+      tab.classList.toggle("is-active", on);
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+    });
+    page.querySelectorAll("[data-ai-view]").forEach((view) => {
+      view.hidden = view.dataset.aiView !== id;
+    });
+    page.querySelector("[data-ai-view-input]").value = id;
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", id);
+    window.history.replaceState(window.history.state, "", url);
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => showTab(tab.dataset.aiTab));
+    tab.addEventListener("keydown", (event) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      showTab(tabs[(i + step + tabs.length) % tabs.length].dataset.aiTab, true);
+    });
+  });
+
+  // Prompts: edit, restore the default, try a draft.
+  page.querySelectorAll("[data-ai-prompt]").forEach((box) => {
+    const fid = box.dataset.aiPrompt;
+    const text = box.querySelector("[data-ai-prompt-text]");
+    if (!text) return;
+    const reset = box.querySelector("[data-ai-prompt-reset]");
+    const changed = () => {
+      const edited = text.value.trim() !== defaults[fid];
+      state.prompts[fid] = text.value;
+      reset.disabled = !edited;
+      box.querySelector("[data-ai-default]").hidden = !edited;
+      box.querySelector("[data-ai-prompt-empty]").hidden = Boolean(text.value.trim());
+      box.closest("[data-ai-function]").querySelector("[data-ai-edited]").hidden = !edited;
+      markDirty();
+    };
+    text.addEventListener("input", changed);
+    reset.addEventListener("click", () => {
+      text.value = defaults[fid];
+      changed();
+      text.focus();
+    });
+    // Saving the same text again records it against the new default, which ends the notice.
+    box.querySelector("[data-ai-prompt-keep]")?.addEventListener("click", changed);
+    const button = box.querySelector("[data-ai-try]");
+    const reply = box.querySelector("[data-ai-reply]");
+    button.addEventListener("click", async () => {
+      const body = new FormData();
+      body.set("csrf_token", page.querySelector('[name="csrf_token"]').value);
+      body.set("function", fid);
+      body.set("text", text.value);
+      body.set("sample", box.querySelector("[data-ai-sample]").value);
+      button.disabled = true;
+      reply.hidden = false;
+      reply.textContent = "Waiting for the model…";
+      try {
+        const res = await fetch("/api/settings/ai/try-prompt", { method: "POST", body, credentials: "same-origin" });
+        const out = await res.json();
+        if (!out.ok) throw new Error(out.error || "no reply");
+        reply.textContent = out.text || "(empty reply)";
+        const by = document.createElement("span");
+        by.className = "hint";
+        by.textContent = "Answered by " + out.model;
+        reply.append(by);
+      } catch (err) {
+        reply.textContent = "Couldn't try it: " + err.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
+
+  // Enter in a field presses the button beside it, never the page's first submit button.
+  page.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+    event.preventDefault();
+    event.target.closest(".vault-edit-row, .ai-add-row")?.querySelector("button")?.click();
+  });
+
+  page.querySelector("[data-ai-discard]").addEventListener("click", () => {
+    unsaved = false;
+    window.location.reload();
+  });
+  window.addEventListener("beforeunload", (event) => {
+    if (unsaved) event.preventDefault();
+  });
+  page.addEventListener("submit", (event) => {
+    const blank = Object.keys(state.prompts).find((fid) => !state.prompts[fid].trim());
+    if (blank) {
+      // Saving would be refused and the page's other edits lost: go to the empty prompt instead.
+      event.preventDefault();
+      showTab("jobs");
+      const row = page.querySelector('[data-ai-function="' + CSS.escape(blank) + '"]');
+      row.open = true;
+      row.querySelector("[data-ai-prompt-text]").focus();
+      return;
+    }
+    unsaved = false;
     page.querySelector("[data-ai-state-input]").value = JSON.stringify(state);
   });
   renderAll();

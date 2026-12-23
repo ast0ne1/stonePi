@@ -97,6 +97,15 @@ def first_model(function: str) -> dict[str, Any] | None:
     return {"label": found[0]["label"], "local": found[0]["provider"] == "ollama", "free": found[0]["is_free"]}
 
 
+def instructions(function: str, default: str) -> str:
+    """The admin's wording for a job (Dashboard → Settings → AI), else NewsCast's ``default``."""
+    try:
+        from stonepi_ai import prompts
+    except ImportError:  # a platform older than this NewsCast
+        return default
+    return prompts.instructions(function) or default
+
+
 def complete(function: str, db: Session | None, what: str, **kwargs):
     """One AI reply, or None when every model failed (the error goes on the Status page).
 

@@ -1291,7 +1291,7 @@ SETTINGS_LEDES = {
     "general": "Appearance, welcome message, password, and view options. Accounts stay under Users.",
     "network": "Appliance hostname, home network vs internet-facing posture, and Tailscale remote access.",
     "vault": "Encrypted secrets for apps and platform services.",
-    "ai": "AI providers, which models each kind of job uses, and their status. Keys stay in the Vault.",
+    "ai": "What each app uses AI for, its prompts, and the models behind it. Keys stay in the Vault.",
     "automations": "When→then jobs: USB backup, Display push on Watch or backup.",
     "world": "The Pixel World town on Dashboard and Homepage: on/off, reduced motion, and the kiosk display token.",
     "update": "GitHub Releases for app packages and the platform pack.",
@@ -1303,7 +1303,7 @@ SETTINGS_HUB_SUBTEXTS = {
     "general": "Theme, welcome message, view density, and your password.",
     "network": "Hostname, LAN vs internet-facing, Tailscale.",
     "vault": "Encrypted secrets for apps.",
-    "ai": "Providers, model order and status.",
+    "ai": "Jobs, prompts, models and providers.",
     "automations": "USB backup and display jobs.",
     "world": "Town on/off, kiosk token for Homepage.",
     "update": "GitHub Releases for packages.",
@@ -1659,6 +1659,7 @@ def settings_page(request: Request, tab: str | None = None, panel: str | None = 
 
         try:
             extra["ai"] = ai_settings.view()
+            extra["ai_view"] = ai_settings.clean_view(request.query_params.get("view"))
         except Exception as exc:  # noqa: BLE001
             extra["ai"] = None
             extra["error"] = extra.get("error") or f"AI settings unavailable: {exc}"
@@ -2622,9 +2623,11 @@ def settings_ai_save(request: Request, form: FormData = Depends(_form_body)):
     user, redirected = _user_or_login(request, admin=True)
     if redirected:
         return redirected
-    if not _require_csrf(request, form):
-        return RedirectResponse("/settings?tab=ai&err=Form+expired.+Try+again.", status_code=303)
     from app import ai_settings
+
+    back = f"/settings?tab=ai&view={ai_settings.clean_view(form.get('view'))}"  # the tab they were on
+    if not _require_csrf(request, form):
+        return RedirectResponse(f"{back}&err=Form+expired.+Try+again.", status_code=303)
     from stonepi_ai import AIUnavailable, health
     from stonepi_ai.client import test_model
 
@@ -2654,12 +2657,32 @@ def settings_ai_save(request: Request, form: FormData = Depends(_form_body)):
                 result = test_model(arg)
                 message = f"{result.label} answered: {result.text[:60]}"
             except AIUnavailable as exc:
-                return RedirectResponse(f"/settings?tab=ai&err={quote(str(exc)[:300], safe='')}", status_code=303)
+                return RedirectResponse(f"{back}&err={quote(str(exc)[:300], safe='')}", status_code=303)
     except ValueError as exc:
-        return RedirectResponse(f"/settings?tab=ai&err={quote(str(exc)[:300], safe='')}", status_code=303)
+        return RedirectResponse(f"{back}&err={quote(str(exc)[:300], safe='')}", status_code=303)
     except OSError as exc:
-        return RedirectResponse(f"/settings?tab=ai&err={quote(f'Could not save: {exc}'[:300], safe='')}", status_code=303)
-    return RedirectResponse(f"/settings?tab=ai&msg={quote(message, safe='')}", status_code=303)
+        return RedirectResponse(f"{back}&err={quote(f'Could not save: {exc}'[:300], safe='')}", status_code=303)
+    return RedirectResponse(f"{back}&msg={quote(message, safe='')}", status_code=303)
+
+
+@router.post("/api/settings/ai/try-prompt")
+def settings_ai_try_prompt(request: Request, form: FormData = Depends(_form_body)):
+    """Run an unsaved prompt draft on sample text and return the reply."""
+    user, redirected = _user_or_login(request, admin=True)
+    if redirected:
+        return redirected
+    if not _require_csrf(request, form):
+        return JSONResponse({"ok": False, "error": "Form expired. Reload the page."}, status_code=403)
+    from app import ai_settings
+    from stonepi_ai import AIUnavailable
+
+    try:
+        reply = ai_settings.try_prompt(
+            str(form.get("function") or ""), str(form.get("text") or ""), str(form.get("sample") or "")
+        )
+    except (ValueError, AIUnavailable) as exc:
+        return JSONResponse({"ok": False, "error": str(exc)[:300]}, status_code=400)
+    return JSONResponse({"ok": True, **reply})
 
 
 @router.get("/api/settings/ai/ollama-models")

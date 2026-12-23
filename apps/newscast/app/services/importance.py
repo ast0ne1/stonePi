@@ -101,7 +101,16 @@ def heuristic_importance(
     return clamp_importance(score)
 
 
-IMPORTANCE_SYSTEM = "You score news importance. Reply with only an integer from 1 to 5."
+# As in summarize.py: the default wording (editable on Dashboard) and the fixed reply format.
+INSTRUCTIONS = (
+    "You score how important a news story is for a daily newspaper briefing.\n"
+    "1 = ignore\n"
+    "2 = interesting\n"
+    "3 = worth reading\n"
+    "4 = important\n"
+    "5 = major story"
+)
+RULES = "Reply with only an integer from 1 to 5."
 
 
 def importance_prompt(title: str, excerpt: str, source: str) -> str:
@@ -109,8 +118,6 @@ def importance_prompt(title: str, excerpt: str, source: str) -> str:
         f"Outlet: {source}\n"
         f"Headline: {title}\n\n"
         f"Excerpt:\n{(excerpt or title)[:2000]}\n\n"
-        "Rate how important this story is for a daily newspaper briefing.\n"
-        "1=ignore, 2=interesting, 3=worth reading, 4=important, 5=major story.\n"
         "Reply with only the integer."
     )
 
@@ -130,7 +137,7 @@ def score_story(
     db: Session | None = None,
 ) -> tuple[int, dict]:
     """(score, the story's importance record): AI when NewsCast uses it, else the rules."""
-    from app.services.ai import FN_IMPORTANCE, by_ai, complete, fell_back
+    from app.services.ai import FN_IMPORTANCE, by_ai, complete, fell_back, instructions
 
     fallback = heuristic_importance(title, excerpt, category=category, source=source)
     if ai is None or not ai.importance:
@@ -139,7 +146,7 @@ def score_story(
         FN_IMPORTANCE,
         db,
         "Importance scoring",
-        system=IMPORTANCE_SYSTEM,
+        system=f"{instructions(FN_IMPORTANCE, INSTRUCTIONS)}\n\n{RULES}",
         prompt=importance_prompt(title, excerpt, source),
         max_tokens=20,
         temperature=0,

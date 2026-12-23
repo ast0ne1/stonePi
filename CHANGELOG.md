@@ -2,6 +2,20 @@
 
 Platform version lives in [`VERSION`](VERSION). App zips use each app’s `__version__` (see `scripts/build_release_zips.py`).
 
+## Unreleased
+
+### What's new
+
+**Dashboard**
+- **Edit the prompts behind AI jobs** in Settings → AI: NewsCast's summaries, translation and importance scoring, and Pebble's personality. Try a prompt before saving, and restore the default any time.
+- **A tidier AI page:** Jobs, Model order and Providers tabs, with details that open when you need them.
+
+**NewsCast 0.0.14**
+- Summaries keep names and titles as the article gives them and don't talk about "the source text".
+
+### Added
+- `stonepi_ai.prompts`: default prompts, fixed rules and the admin's edits (`ai-prompts.json` in the Vault folder).
+
 ## 0.8.0 — 2026-12-23
 
 **Your backups can now leave the Pi by themselves, and restoring one is much safer. The Car Thing gets a fish tank, holiday scenes and Spotify by NFC tag.** Phone alerts can go through your own ntfy server.

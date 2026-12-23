@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.14 — unreleased
+
+### Added
+- **Your own AI prompts** (backlog F34): the wording behind Summaries, Translation and Importance scoring can be edited and restored in Dashboard → Settings → AI → Jobs. The reply format NewsCast reads stays fixed. An edit applies from the next story; it needs the platform release with the same feature, and until then the built-in wording is used.
+
+### Changed
+- **Summaries stay closer to the article:** the prompt now says to use names and titles exactly as given and never to mention the article or source text, the two most common mistakes from small local models. Translation is told to keep the names of people and organisations as written.
+- Importance scoring has its 1–5 scale in one place, so the catch-up and new stories always score the same way.
+
 ## 0.0.13 — 2026-11-29
 
 ### Added

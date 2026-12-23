@@ -527,43 +527,178 @@
 {% endif %}
 
 {% if settings_tab == 'ai' and ai %}
-<form method="post" action="/settings/ai" class="settings-panels ai-page" data-ai-page>
+<form method="post" action="/settings/ai" class="settings-panels ai-page" autocomplete="off" data-ai-page>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
   <input type="hidden" name="state_json" value="" data-ai-state-input />
+  <input type="hidden" name="view" value="{{ ai_view }}" data-ai-view-input />
   <script type="application/json" data-ai-data>{{ {
     "models": ai.models,
     "presets": ai.presets,
     "gemini_free_tier": ai.gemini_free_tier,
+    "prompt_defaults": ai.prompt_defaults,
   } | tojson }}</script>
   <script type="application/json" data-ai-state>{{ ai.state_json | safe }}</script>
 
   {% if not ai.any_ready %}
-  <p class="banner banner-muted ai-span">No AI provider is set up yet. Add a key in <a href="/settings?tab=vault#vault-GEMINI_API_KEY">Settings → Vault → AI</a> (Gemini, Anthropic or OpenAI), or an Ollama URL below. Until then apps use their non-AI paths, and Studio can't build.</p>
+  <p class="banner banner-muted">No AI provider is set up yet. Add a key in <a href="/settings?tab=vault#vault-GEMINI_API_KEY">Settings → Vault → AI</a> (Gemini, Anthropic or OpenAI), or an Ollama URL under Providers. Until then apps use their non-AI paths, and Studio can't build.</p>
   {% endif %}
-  {% for w in ai.warnings %}<p class="banner banner-warn ai-span">{{ w }}</p>{% endfor %}
+  {% for p in ai.providers if p.ask_free %}
+  <div class="banner banner-muted ai-ask" role="group" aria-label="Gemini billing">
+    <p><strong>Is your Gemini key on the free tier, with no billing?</strong> NewsCast's catch-up only uses Free models. Google may use free-tier prompts to improve its models.</p>
+    <div class="row-actions">
+      <button class="btn btn-primary" type="submit" name="action" value="gemini_free:yes">Yes, free tier</button>
+      <button class="btn btn-ghost" type="submit" name="action" value="gemini_free:no">No, it has billing</button>
+    </div>
+  </div>
+  {% endfor %}
+  {% if ai.warnings|length == 1 %}
+  <p class="banner banner-warn">{{ ai.warnings[0] }}</p>
+  {% elif ai.warnings %}
+  <details class="banner banner-warn ai-warnings">
+    <summary>{{ ai.warnings|length }} things to check in your model order</summary>
+    <ul>{% for w in ai.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
 
-  <section class="card stack ai-span" id="ai-providers">
-    <h2 class="section-heading">{{ svg("ai") }} Providers</h2>
-    <p class="muted">Keys live in the Vault and every app shares them. A provider is used once its key is set and its models are in a tier below.</p>
-    <ul class="ai-providers">
-      {% for p in ai.providers %}
-      <li class="ai-provider" data-ai-provider="{{ p.id }}">
-        <div class="ai-provider-main">
-          <span class="vault-status{% if p.ready %} is-set{% endif %}" aria-hidden="true">{% if p.ready %}{{ svg('check') }}{% endif %}</span>
-          <div class="ai-provider-text">
-            <div class="vault-item-title">
-              <strong>{{ p.label }}</strong>
-              {% if p.ready %}<span class="chip vault-chip is-set">Set up</span>{% else %}<span class="chip chip-quiet">Not set up</span>{% endif %}
-              <span class="chip ai-chip {{ 'is-free' if p.billing in ('Free', 'Free tier') else 'is-paid' }}">{{ p.billing }}</span>
+  <details class="ai-usage" id="ai-usage">
+    {% if ai.quota %}
+    <summary><span class="ai-row-text"><span><strong>{{ "{:,}".format(ai.quota.used) }}</strong> of {{ "{:,}".format(ai.quota.limit) }} cloud AI requests this month</span></span><span class="ai-chevron" aria-hidden="true">{{ svg('chevron-down') }}</span></summary>
+    <div class="ai-body">
+      {% if ai.quota.by_app %}<p>{% for app, n in ai.quota.by_app.items() %}{{ app|title }} {{ "{:,}".format(n) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+      <p class="hint">Every cloud request from every app counts, Free models too, as a safety net if a key is mislabelled. Local (Ollama) requests don't. At the limit, cloud models are skipped (local ones keep working) and apps without one use their non-AI paths until {{ ai.quota.resets_on }}.</p>
+      <label class="ai-inline-label" for="ai-quota-limit">Monthly limit</label>
+      <div class="vault-edit-row">
+        <input id="ai-quota-limit" type="number" name="quota_limit" min="0" step="100" value="{{ ai.quota.limit }}" />
+        <button class="btn btn-ghost" type="submit" name="action" value="quota">Save limit</button>
+      </div>
+    </div>
+    {% else %}
+    <summary><span class="ai-row-text"><span>Monthly request count unavailable</span></span></summary>
+    <div class="ai-body"><p class="hint">The Vault folder can't be read.</p></div>
+    {% endif %}
+  </details>
+
+  <div class="chips settings-chips ai-tabs" role="tablist" aria-label="AI settings">
+    {% for id, label in (('jobs', 'Jobs'), ('order', 'Model order'), ('providers', 'Providers')) %}
+    <button type="button" class="chip-btn{% if ai_view == id %} is-active{% endif %}" role="tab" id="ai-tab-{{ id }}" aria-controls="ai-view-{{ id }}" aria-selected="{{ 'true' if ai_view == id else 'false' }}" tabindex="{{ '0' if ai_view == id else '-1' }}" data-ai-tab="{{ id }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+
+  <div class="ai-view" role="tabpanel" id="ai-view-jobs" aria-labelledby="ai-tab-jobs" data-ai-view="jobs"{% if ai_view != 'jobs' %} hidden{% endif %}>
+    <p class="muted">What each app uses AI for. Open a job to change its models or its prompt.</p>
+    {% for app in ai.apps %}
+    <section class="card ai-app">
+      <h2 class="section-heading">{{ svg('sidekick' if app.id == 'pebble' else app.id) }} {{ app.label }}</h2>
+      {% for fn in app.functions %}
+      <details class="ai-row" data-ai-function="{{ fn.id }}" data-ai-suggested="{{ fn.suggested }}">
+        <summary>
+          <span class="ai-row-text">
+            <strong>{{ fn.label }}</strong>
+            <span class="hint" data-ai-uses>{{ 'Uses ' ~ fn.first if fn.first else 'No model available now' }}</span>
+          </span>
+          {% if fn.prompt and fn.prompt.newer_default %}<span class="chip chip-quiet">New default</span>{% endif %}
+          {% if fn.prompt %}<span class="chip chip-quiet" data-ai-edited{% if not fn.prompt.edited %} hidden{% endif %}>Edited prompt</span>{% endif %}
+          <span class="ai-chevron" aria-hidden="true">{{ svg('chevron-down') }}</span>
+        </summary>
+        <div class="ai-body">
+          <p class="hint">{{ fn.blurb }}</p>
+          <label class="ai-inline-label" for="ai-tier-{{ fn.id }}">Models</label>
+          <select id="ai-tier-{{ fn.id }}" class="ai-function-tier" data-ai-function-tier>
+            {% for tier in ai.tiers %}<option value="{{ tier.id }}"{% if not fn.custom and fn.tier == tier.id %} selected{% endif %}>{{ tier.label }} tier{% if fn.suggested == tier.id %} (suggested){% endif %}</option>{% endfor %}
+            <option value="custom"{% if fn.custom %} selected{% endif %}>Its own list</option>
+          </select>
+          <div data-ai-rank="fn:{{ fn.id }}"{% if not fn.custom %} hidden{% endif %}></div>
+
+          {% if fn.prompt %}
+          <div class="ai-prompt" data-ai-prompt="{{ fn.id }}">
+            {% if fn.prompt.default %}
+            <label class="ai-inline-label" for="ai-prompt-{{ fn.id }}">Prompt</label>
+            <p class="hint">{{ fn.prompt.note }} Every model this job uses gets it.</p>
+            {% if fn.prompt.newer_default %}
+            <p class="banner banner-muted">StonePi's default has changed since you edited this. Yours is still used. Compare it below, then restore the default or keep yours.</p>
+            {% endif %}
+            <textarea id="ai-prompt-{{ fn.id }}" class="ai-prompt-text" rows="8" maxlength="6000" spellcheck="true" autocomplete="off" data-ai-prompt-text>
+{{ fn.prompt.text }}</textarea>
+            <p class="ai-rank-warn" data-ai-prompt-empty hidden>A prompt can't be empty. Restore the default instead.</p>
+            <div class="row-actions">
+              <button class="btn btn-ghost" type="button" data-ai-prompt-reset{% if not fn.prompt.edited %} disabled{% endif %}>Restore default</button>
+              {% if fn.prompt.newer_default %}<button class="btn btn-ghost" type="button" data-ai-prompt-keep>Keep mine</button>{% endif %}
             </div>
-            <p class="hint">{{ p.blurb }}</p>
+            {% endif %}
+            {% if fn.prompt.default %}
+            <details class="ai-more" data-ai-default{% if not fn.prompt.edited %} hidden{% endif %}{% if fn.prompt.newer_default %} open{% endif %}>
+              <summary>StonePi's default</summary>
+              <pre class="ai-pre">{{ fn.prompt.default }}</pre>
+            </details>
+            {% else %}
+            <p class="hint">{{ fn.prompt.note }}</p>
+            {% endif %}
+            <details class="ai-more">
+              <summary>Fixed rules</summary>
+              <p class="hint">{{ 'Added after your prompt. ' if fn.prompt.default else '' }}The app relies on this reply format, so it can't be edited. Words in {braces} are filled in for each request.</p>
+              <pre class="ai-pre">{{ fn.prompt.rules }}</pre>
+            </details>
+            {% if fn.prompt.default %}
+            <details class="ai-more">
+              <summary>Try it</summary>
+              <label class="ai-inline-label" for="ai-sample-{{ fn.id }}">{{ fn.prompt.sample_label }}</label>
+              <textarea id="ai-sample-{{ fn.id }}" rows="{{ 2 if fn.id == 'pebble.reply' else 6 }}" maxlength="8000" autocomplete="off" data-ai-sample>
+{{ fn.prompt.sample }}</textarea>
+              <p class="hint">Runs the prompt above, saved or not, on this job's saved models. It counts as one AI request{% if fn.id == 'pebble.reply' %} and uses made-up household facts{% endif %}.</p>
+              <div class="row-actions">
+                <button class="btn btn-ghost" type="button" data-ai-try>Try prompt</button>
+              </div>
+              <div class="ai-reply" data-ai-reply aria-live="polite" hidden></div>
+            </details>
+            {% endif %}
           </div>
-          {% if p.secret %}
-          <a class="vault-owner-link" href="/settings?tab=vault#vault-{{ p.secret }}">{{ 'Replace key' if p.key_set else ('Add key (optional)' if p.secret_optional else 'Add key') }} in Vault <span aria-hidden="true">&rarr;</span></a>
+          {% elif fn.studio_url %}
+          <p class="hint">Its prompt is edited in Studio. <a class="text-link" href="{{ fn.studio_url }}">Open Studio's prompts</a></p>
           {% endif %}
         </div>
-        {% if p.local %}
-        <div class="ai-provider-extra">
+      </details>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+
+  <div class="ai-view" role="tabpanel" id="ai-view-order" aria-labelledby="ai-tab-order" data-ai-view="order"{% if ai_view != 'order' %} hidden{% endif %}>
+    <p class="muted">Each job uses a tier, and tries its models from the top.</p>
+    <details class="ai-more">
+      <summary>How this works</summary>
+      <p class="hint">On a rate limit, a used-up quota or an outage, a job moves to the next model. After the last one, NewsCast uses its non-AI path and Studio shows an error. Drag to reorder, or use the arrows. Models whose provider isn't set up are skipped.</p>
+    </details>
+    {% for tier in ai.tiers %}
+    <section class="card ai-tier">
+      <h2 class="section-heading">{{ tier.label }}</h2>
+      <p class="hint">{{ tier.blurb }}</p>
+      <div data-ai-rank="tier:{{ tier.id }}"></div>
+      {% if tier.id == 'best' %}<p class="ai-rank-warn" data-ai-best-warn hidden>A Free or small local model is in Best. They often cut long output short.</p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+
+  <div class="ai-view" role="tabpanel" id="ai-view-providers" aria-labelledby="ai-tab-providers" data-ai-view="providers"{% if ai_view != 'providers' %} hidden{% endif %}>
+    <p class="muted">Keys live in the Vault and every app shares them. Open a provider for its models.</p>
+    <details class="ai-more">
+      <summary>How this works</summary>
+      <p class="hint">A provider is used once its key is set and one of its models is in a tier or a job's own list. Free means a request costs nothing on this key (Ollama, a Gemini free-tier key). Free cloud requests still count toward the monthly limit; local (Ollama) ones don't.</p>
+    </details>
+    <section class="card">
+      {% for p in ai.providers|sort(attribute='ready', reverse=true) %}
+      <details class="ai-row" data-ai-provider="{{ p.id }}"{% if p.insecure_key %} open{% endif %}>
+        <summary>
+          <span class="vault-status{% if p.ready %} is-set{% endif %}" aria-hidden="true">{% if p.ready %}{{ svg('check') }}{% endif %}</span>
+          <span class="ai-row-text">
+            <strong>{{ p.label }}</strong>
+            <span class="hint">{% if not p.ready %}{{ 'Add its address to use it' if p.local else 'Add a key to use it' }}{% else %}{{ p.model_count }} model{{ '' if p.model_count == 1 else 's' }}{% if p.failing %} · {{ p.failing }} not working now{% endif %}{% endif %}</span>
+          </span>
+          {% if p.ready %}<span class="chip ai-chip {{ 'is-free' if p.billing in ('Free', 'Free tier') else 'is-paid' }}">{{ p.billing }}</span>{% else %}<span class="chip chip-quiet">Not set up</span>{% endif %}
+          <span class="ai-chevron" aria-hidden="true">{{ svg('chevron-down') }}</span>
+        </summary>
+        <div class="ai-body">
+          <p class="hint">{{ p.blurb }}</p>
+          {% if p.local %}
           <label class="ai-inline-label" for="ai-ollama-url">Server URL</label>
           <div class="vault-edit-row">
             <input id="ai-ollama-url" type="url" name="ollama_url" value="{{ p.base_url }}" placeholder="http://192.168.1.20:11434" autocomplete="off" spellcheck="false" data-ai-ollama-url />
@@ -573,138 +708,70 @@
           {% if p.insecure_key %}
           <p class="banner banner-warn">The server key is sent over plain <code>http://</code>, so anyone on the network can read it. Use an <code>https://</code> URL and trust the server's certificate below.</p>
           {% endif %}
-        </div>
-        {% if p.https or p.tls_cert %}
-        <div class="ai-provider-extra" data-ai-cert>
-          <label class="ai-inline-label" for="ai-ollama-cert">Trusted certificate</label>
-          {% if p.tls_cert %}
-          <p class="hint">Trusted: only this certificate is accepted for the URL above.<br />SHA-256 <code class="ai-fingerprint">{{ p.tls_fingerprint }}</code></p>
-          {% else %}
-          <p class="hint">For a server with its own (self-signed) certificate. <strong>Fetch</strong> reads it, then compare the fingerprint with the one the server shows before you save it. A server with a certificate your devices already trust needs nothing here.</p>
           {% endif %}
-          <textarea id="ai-ollama-cert" class="ai-cert" name="ollama_tls_cert" rows="4" spellcheck="false" autocomplete="off" placeholder="-----BEGIN CERTIFICATE-----" data-ai-cert-pem>{{ p.tls_cert }}</textarea>
-          <p class="hint ai-cert-note" data-ai-cert-note aria-live="polite" hidden></p>
-          <div class="row-actions">
-            <button class="btn btn-ghost" type="button" data-ai-cert-fetch>Fetch from server</button>
-            <button class="btn btn-primary" type="submit" name="action" value="ollama_cert">Trust this certificate</button>
-            {% if p.tls_cert %}<button class="btn btn-ghost" type="submit" name="action" value="ollama_cert:remove">Remove</button>{% endif %}
-          </div>
-        </div>
-        {% endif %}
-        {% endif %}
-        {% if p.ask_free %}
-        <div class="ai-provider-extra ai-ask" role="group" aria-label="Gemini billing">
-          <p><strong>Free tier, no billing on this key?</strong> NewsCast's catch-up only uses Free models. Google may use free-tier prompts to improve its models.</p>
-          <div class="row-actions">
-            <button class="btn btn-primary" type="submit" name="action" value="gemini_free:yes">Yes, free tier</button>
-            <button class="btn btn-ghost" type="submit" name="action" value="gemini_free:no">No, it has billing</button>
-          </div>
-        </div>
-        {% elif p.free_tier is not none and p.ready %}
-        <div class="ai-provider-extra">
+          {% if p.secret %}
+          <p><a class="text-link" href="/settings?tab=vault#vault-{{ p.secret }}">{{ 'Replace key' if p.key_set else ('Add key (optional)' if p.secret_optional else 'Add key') }} in Vault <span aria-hidden="true">&rarr;</span></a></p>
+          {% endif %}
+          {% if p.local and (p.https or p.tls_cert) %}
+          <details class="ai-more" data-ai-cert>
+            <summary>Trusted certificate{{ ' (set)' if p.tls_cert else '' }}</summary>
+            {% if p.tls_cert %}
+            <p class="hint">Trusted: only this certificate is accepted for the URL above.<br />SHA-256 <code class="ai-fingerprint">{{ p.tls_fingerprint }}</code></p>
+            {% else %}
+            <p class="hint">For a server with its own (self-signed) certificate. <strong>Fetch</strong> reads it, then compare the fingerprint with the one the server shows before you save it. A server with a certificate your devices already trust needs nothing here.</p>
+            {% endif %}
+            <label class="visually-hidden" for="ai-ollama-cert">Certificate (PEM)</label>
+            <textarea id="ai-ollama-cert" class="ai-cert" name="ollama_tls_cert" rows="4" spellcheck="false" autocomplete="off" placeholder="-----BEGIN CERTIFICATE-----" data-ai-cert-pem>{{ p.tls_cert }}</textarea>
+            <p class="hint ai-cert-note" data-ai-cert-note aria-live="polite" hidden></p>
+            <div class="row-actions">
+              <button class="btn btn-ghost" type="button" data-ai-cert-fetch>Fetch from server</button>
+              <button class="btn btn-primary" type="submit" name="action" value="ollama_cert">Trust this certificate</button>
+              {% if p.tls_cert %}<button class="btn btn-ghost" type="submit" name="action" value="ollama_cert:remove">Remove</button>{% endif %}
+            </div>
+          </details>
+          {% endif %}
+          {% if p.free_tier is not none and p.ready %}
           <p class="hint">This key is marked as <strong>{{ 'free tier' if p.free_tier else 'paid (billing on)' }}</strong>.
             <button class="link-btn" type="submit" name="action" value="gemini_free:{{ 'no' if p.free_tier else 'yes' }}">Mark as {{ 'paid' if p.free_tier else 'free tier' }}</button></p>
+          {% endif %}
+          <ul class="ai-models" data-ai-models="{{ p.id }}" aria-label="{{ p.label }} models"></ul>
         </div>
-        {% endif %}
-      </li>
+      </details>
       {% endfor %}
-    </ul>
-  </section>
-
-  <section class="card stack ai-span" id="ai-tiers">
-    <h2 class="section-heading">{{ svg("reorder") }} Model order by tier</h2>
-    <p class="muted">Each job asks for a tier, and its app tries the models from the top. On a rate limit, a used-up quota or an outage it moves to the next model. After the last one, NewsCast uses its non-AI path and Studio shows an error. Drag to reorder.</p>
-    <div class="ai-tiers">
-      {% for tier in ai.tiers %}
-      <div class="ai-tier">
-        <h3>{{ tier.label }}</h3>
-        <p class="hint">{{ tier.blurb }}</p>
-        <div data-ai-rank="tier:{{ tier.id }}"></div>
-        {% if tier.id == 'best' %}<p class="ai-rank-warn" data-ai-best-warn hidden>A Free or small local model is in Best. They often cut long output short.</p>{% endif %}
-      </div>
-      {% endfor %}
-    </div>
-    <div class="row-actions ai-save">
-      <button class="btn btn-primary btn-with-icon" type="submit" name="action" value="save">{{ svg('check') }} Save AI settings</button>
-      <span class="hint" data-ai-dirty hidden>Unsaved changes</span>
-    </div>
-  </section>
-
-  <section class="card stack ai-span" id="ai-functions">
-    <h2 class="section-heading">{{ svg("manage") }} Jobs</h2>
-    <p class="muted">What each app uses AI for, and the tier it asks for. Move a job to another tier, or give it its own list.</p>
-    {% for app in ai.apps %}
-    <div class="ai-app">
-      <h3>{{ app.label }}</h3>
-      <ul class="ai-functions">
-        {% for fn in app.functions %}
-        <li class="ai-function" data-ai-function="{{ fn.id }}" data-ai-suggested="{{ fn.suggested }}">
-          <div class="ai-function-main">
-            <div class="ai-function-text">
-              <strong>{{ fn.label }}</strong>
-              <span class="hint">{{ fn.blurb }} {% if fn.first %}Uses {{ fn.first }} first.{% else %}No model available now.{% endif %}</span>
-            </div>
-            <select class="ai-function-tier" data-ai-function-tier aria-label="Tier for {{ app.label }} {{ fn.label }}">
-              {% for tier in ai.tiers %}<option value="{{ tier.id }}"{% if not fn.custom and fn.tier == tier.id %} selected{% endif %}>{{ tier.label }}{% if fn.suggested == tier.id %} (suggested){% endif %}</option>{% endfor %}
-              <option value="custom"{% if fn.custom %} selected{% endif %}>Own list</option>
-            </select>
+      <details class="ai-row" data-ai-add>
+        <summary>
+          <span class="ai-add-icon" aria-hidden="true">{{ svg('plus') }}</span>
+          <span class="ai-row-text"><strong>Add a model</strong></span>
+          <span class="ai-chevron" aria-hidden="true">{{ svg('chevron-down') }}</span>
+        </summary>
+        <div class="ai-body">
+          <div class="ai-add-row">
+            <label>Provider
+              <select data-ai-add-provider>
+                {% for p in ai.providers %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Model ID
+              <input type="text" list="ai-model-ids" data-ai-add-model placeholder="gemini-3.5-flash-lite" autocomplete="off" spellcheck="false" />
+              <datalist id="ai-model-ids" data-ai-model-ids></datalist>
+            </label>
+            <label>Name <span class="hint">(optional)</span>
+              <input type="text" data-ai-add-label maxlength="80" autocomplete="off" />
+            </label>
+            <button class="btn btn-ghost btn-with-icon" type="button" data-ai-add-btn>{{ svg('plus') }} Add</button>
           </div>
-          <div class="ai-function-rank" data-ai-rank="fn:{{ fn.id }}"{% if not fn.custom %} hidden{% endif %}></div>
-        </li>
-        {% endfor %}
-      </ul>
-    </div>
-    {% endfor %}
-    <div class="row-actions ai-save">
-      <button class="btn btn-primary btn-with-icon" type="submit" name="action" value="save">{{ svg('check') }} Save AI settings</button>
-      <span class="hint" data-ai-dirty hidden>Unsaved changes</span>
-    </div>
-  </section>
+          <p class="hint" data-ai-add-note aria-live="polite">Any model ID the key can use works.</p>
+          <p class="hint">For Ollama, <button class="link-btn" type="button" data-ai-ollama-load>load the server's models</button>.</p>
+        </div>
+      </details>
+    </section>
+  </div>
 
-  <section class="card stack ai-span" id="ai-models">
-    <h2 class="section-heading">{{ svg("ai") }} Models</h2>
-    <p class="muted">The models that tiers and jobs can use, and how each one is doing. Free means the request costs nothing on this key (Ollama, a Gemini free-tier key). Free cloud requests still count toward the monthly limit below; local (Ollama) ones don't.</p>
-    <ul class="ai-models" data-ai-models></ul>
-    <div class="ai-add-model">
-      <h3>Add a model</h3>
-      <div class="ai-add-row">
-        <label>Provider
-          <select data-ai-add-provider>
-            {% for p in ai.providers %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}
-          </select>
-        </label>
-        <label>Model ID
-          <input type="text" list="ai-model-ids" data-ai-add-model placeholder="gemini-3.5-flash-lite" autocomplete="off" spellcheck="false" />
-          <datalist id="ai-model-ids" data-ai-model-ids></datalist>
-        </label>
-        <label>Name <span class="hint">(optional)</span>
-          <input type="text" data-ai-add-label maxlength="80" autocomplete="off" />
-        </label>
-        <button class="btn btn-ghost btn-with-icon" type="button" data-ai-add-btn>{{ svg('plus') }} Add</button>
-      </div>
-      <p class="hint" data-ai-add-note>Any model ID the key can use works. For Ollama, <button class="link-btn" type="button" data-ai-ollama-load>load the server's models</button>.</p>
-    </div>
-    <div class="row-actions ai-save">
-      <button class="btn btn-primary btn-with-icon" type="submit" name="action" value="save">{{ svg('check') }} Save AI settings</button>
-      <span class="hint" data-ai-dirty hidden>Unsaved changes</span>
-    </div>
-  </section>
-
-  <section class="card stack ai-span" id="ai-usage">
-    <h2 class="section-heading">{{ svg("watch") }} Monthly AI requests</h2>
-    {% if ai.quota %}
-    <p class="muted">Every cloud AI request from every app counts here, Free models too, as a safety net if a key is mislabelled. Local (Ollama) requests cost nothing and don't count. At the limit, cloud models are skipped (local ones keep working) and apps without one use their non-AI paths until {{ ai.quota.resets_on }}.</p>
-    <p><strong>{{ "{:,}".format(ai.quota.used) }}</strong> of {{ "{:,}".format(ai.quota.limit) }} used this month{% if ai.quota.by_app %} ({% for app, n in ai.quota.by_app.items() %}{{ app|title }} {{ "{:,}".format(n) }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}.</p>
-    <div class="vault-edit-row">
-      <label class="visually-hidden" for="ai-quota-limit">Monthly limit</label>
-      <input id="ai-quota-limit" type="number" name="quota_limit" min="0" step="100" value="{{ ai.quota.limit }}" />
-      <button class="btn btn-ghost" type="submit" name="action" value="quota">Save limit</button>
-    </div>
-    {% else %}
-    <p class="muted">The request count is unavailable (the Vault folder can't be read).</p>
-    {% endif %}
-  </section>
-
+  <div class="ai-savebar" data-ai-savebar hidden>
+    <span>Unsaved changes</span>
+    <button class="btn btn-ghost" type="button" data-ai-discard>Discard</button>
+    <button class="btn btn-primary btn-with-icon" type="submit" name="action" value="save">{{ svg('check') }} Save</button>
+  </div>
 </form>
 {% endif %}
 

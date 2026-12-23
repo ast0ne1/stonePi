@@ -82,13 +82,20 @@ def needs_translation(story, target_lang: str) -> bool:
     return stored != normalize_target_lang(target_lang)
 
 
+# As in summarize.py: the default wording (editable on Dashboard) and the fixed reply format.
+INSTRUCTIONS = (
+    "You translate news headlines and article excerpts into clear, natural language.\n"
+    "Keep the meaning. Keep the names of people and organisations as written.\n"
+    "Do not summarise, explain, or add notes."
+)
+RULES = "Translate into {language}. Reply with only the {language} translation."
+
+
 def llm_system_prompt(target_lang: str) -> str:
-    name = target_language_name(target_lang)
-    return (
-        f"You translate news headlines and article excerpts into clear {name}. "
-        f"Reply with only the {name} translation. Keep the meaning. "
-        "Do not summarise, explain, or add notes."
-    )
+    from app.services.ai import FN_TRANSLATE, instructions
+
+    rules = RULES.format(language=target_language_name(target_lang))
+    return f"{instructions(FN_TRANSLATE, INSTRUCTIONS)}\n\n{rules}"
 
 
 def looks_untranslated(text: str) -> bool:

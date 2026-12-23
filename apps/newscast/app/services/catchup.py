@@ -94,7 +94,7 @@ def _stories_block(stories: list[Story]) -> str:
     parts = []
     for n, story in enumerate(stories, 1):
         text = (story.raw_excerpt or story.summary or story.title or "")[:_EXCERPT_CHARS]
-        parts.append(f"### Story {n}\nOutlet: {story.source_name}\nHeadline: {story.title}\n\nSource text:\n{text}")
+        parts.append(f"### Story {n}\nOutlet: {story.source_name}\nHeadline: {story.title}\n\nArticle:\n{text}")
     return "\n\n".join(parts)
 
 
@@ -125,12 +125,13 @@ def _ask(function: str, system: str, prompt: str, max_tokens: int):
 
 
 def _redo_summaries(stories: list[Story]) -> int:
-    from app.services.summarize import SYSTEM_PROMPT, clean_summary
+    from app.services.summarize import INSTRUCTIONS, clean_summary
 
     system = (
-        SYSTEM_PROMPT
-        + " You get several stories, each starting with '### Story N'. Reply with only a JSON array of"
-        " strings: one summary per story, in the same order."
+        ai_mod.instructions(ai_mod.FN_SUMMARY, INSTRUCTIONS)
+        + "\n\nYou get several stories, each starting with '### Story N'. Reply with only a JSON array of"
+        " strings: one summary per story, in the same order. Each string is only the summary text, with no"
+        " preamble, title, or closing."
     )
     result = _ask(ai_mod.FN_SUMMARY, system, _stories_block(stories), 230 * len(stories) + 60)
     items = _json_list(result.text, len(stories))
@@ -148,12 +149,11 @@ def _redo_summaries(stories: list[Story]) -> int:
 
 
 def _redo_importance(stories: list[Story]) -> int:
-    from app.services.importance import IMPORTANCE_SYSTEM, clamp_importance
+    from app.services.importance import INSTRUCTIONS, clamp_importance
 
     system = (
-        IMPORTANCE_SYSTEM.replace("Reply with only an integer from 1 to 5.", "")
-        + "You get several stories, each starting with '### Story N'. Rate each for a daily newspaper"
-        " briefing: 1=ignore, 2=interesting, 3=worth reading, 4=important, 5=major story. Reply with"
+        ai_mod.instructions(ai_mod.FN_IMPORTANCE, INSTRUCTIONS)
+        + "\n\nYou get several stories, each starting with '### Story N'. Score each from 1 to 5. Reply with"
         " only a JSON array of integers, one per story, in the same order."
     )
     result = _ask(ai_mod.FN_IMPORTANCE, system, _stories_block(stories), 12 * len(stories) + 40)

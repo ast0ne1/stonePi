@@ -5,14 +5,20 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = (
-    "You write concise news briefings for an e-ink reader. "
-    "Reply with only the summary text: 2-4 factual sentences. "
-    "Do not add a preamble, greeting, title, or closing. "
-    "Never start with phrases like 'Here is', 'Here's', 'Sure', "
-    "'Based on the provided text', or 'A concise summary'. "
-    "No hype, no clickbait. Mention the outlet only if it adds context. "
-    "Do not invent facts that are not in the source text."
+# The default wording and the fixed reply format. The admin can reword the first on Dashboard →
+# Settings → AI (stonepi_ai.prompts holds the same text; a test keeps the two in step).
+INSTRUCTIONS = (
+    "You write concise news briefings for an e-ink reader.\n"
+    "Write 2-4 factual sentences. No hype, no clickbait.\n"
+    "Mention the outlet only if it adds context.\n"
+    "Do not invent facts that are not in the article.\n"
+    "Use names and titles exactly as given in the article, even if they differ from what you know.\n"
+    "Never mention the article or the source text."
+)
+RULES = (
+    "Reply with only the summary text.\n"
+    "Do not add a preamble, greeting, title, or closing.\n"
+    "Never start with phrases like 'Here is', 'Here's', 'Sure', 'Based on the provided text', or 'A concise summary'."
 )
 
 _PREAMBLE_RE = re.compile(
@@ -192,7 +198,7 @@ def summary_prompt(title: str, excerpt: str, source: str) -> str:
     return (
         f"Outlet: {source}\n"
         f"Headline: {title}\n\n"
-        f"Source text:\n{(excerpt or title)[:4000]}\n\n"
+        f"Article:\n{(excerpt or title)[:4000]}\n\n"
         "Write only the summary sentences. No introduction."
     )
 
@@ -200,7 +206,7 @@ def summary_prompt(title: str, excerpt: str, source: str) -> str:
 def summarize_story(title: str, excerpt: str, source: str, ai=None, db=None) -> tuple[str, dict]:
     """(summary, the story's summary record): AI when NewsCast uses it for summaries,
     otherwise, or when every model fails, the on-device summary."""
-    from app.services.ai import FN_SUMMARY, by_ai, complete, fell_back
+    from app.services.ai import FN_SUMMARY, by_ai, complete, fell_back, instructions
 
     if ai is None or not ai.summaries:
         return on_device_summary(title, excerpt), fell_back("off")
@@ -208,7 +214,7 @@ def summarize_story(title: str, excerpt: str, source: str, ai=None, db=None) -> 
         FN_SUMMARY,
         db,
         "Summary",
-        system=SYSTEM_PROMPT,
+        system=f"{instructions(FN_SUMMARY, INSTRUCTIONS)}\n\n{RULES}",
         prompt=summary_prompt(title, excerpt, source),
         max_tokens=220,
         temperature=0.2,
